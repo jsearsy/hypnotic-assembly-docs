@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AuditProof vs. Comala Document Management (2027 Honest Comparison &amp; TCO Calculator) — Hypnotic Assembly LLC</title>
+  <style>
+    :root { --bg:#0b1020; --card:#121933; --card2:#0d142a; --border:#243056; --fg:#e8eefc; --muted:#9fb0d8; --accent:#5b8cff; --ok:#34d399; --warn:#fbbf24; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--fg); line-height:1.6; }
+    .wrap { max-width:920px; margin:0 auto; padding:32px 20px 64px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:24px; margin-bottom:20px; }
+    h1,h2,h3 { margin-top:0; line-height:1.25; }
+    h1 { font-size:1.85rem; }
+    h2 { font-size:1.25rem; margin-top:24px; border-bottom:1px solid var(--border); padding-bottom:6px; }
+    a { color:var(--accent); text-decoration:none; }
+    a:hover { text-decoration:underline; }
+    nav { display:flex; flex-wrap:wrap; gap:12px; margin-bottom:20px; font-size:0.9rem; }
+    .badge { display:inline-block; padding:3px 10px; border-radius:999px; font-size:0.78rem; font-weight:600; background:rgba(52,211,153,.14); color:var(--ok); border:1px solid rgba(52,211,153,.35); }
+    code { background:#080c18; padding:2px 6px; border-radius:5px; font-size:0.88em; }
+    table { width:100%; border-collapse:collapse; margin:14px 0; font-size:0.92rem; }
+    th,td { text-align:left; padding:10px; border-bottom:1px solid var(--border); }
+    th { color:var(--muted); }
+    .tco-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px; margin-top:14px; }
+    .tco-box { background:var(--card2); border:1px solid var(--border); border-radius:12px; padding:14px 16px; }
+    .tco-box.ok { border-color:rgba(52,211,153,.45); background:rgba(52,211,153,.07); }
+    .tco-lbl { font-size:0.76rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.04em; font-weight:600; }
+    .tco-val { font-size:1.55rem; font-weight:800; margin-top:4px; }
+    .tco-sub { font-size:0.78rem; color:var(--muted); margin-top:4px; }
+    .tco-controls { display:flex; flex-wrap:wrap; gap:14px; align-items:center; justify-content:space-between; background:var(--card2); border:1px solid var(--border); border-radius:12px; padding:14px 16px; margin-top:12px; }
+    .tco-presets { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+    .preset-btn { padding:5px 10px; border-radius:8px; border:1px solid var(--border); background:var(--card); color:var(--fg); font-size:0.8rem; font-weight:600; cursor:pointer; }
+    .preset-btn:hover, .preset-btn.active { border-color:var(--accent); background:rgba(91,140,255,.16); color:var(--accent); }
+    input[type="range"] { width:100%; accent-color:var(--accent); cursor:pointer; }
+    .toggle-row { display:flex; flex-wrap:wrap; gap:16px; margin-top:12px; font-size:0.86rem; color:var(--muted); }
+    .toggle-row label { display:inline-flex; align-items:center; gap:6px; cursor:pointer; }
+    footer { margin-top:36px; font-size:0.85rem; color:var(--muted); border-top:1px solid var(--border); padding-top:16px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav><a href="../index.html">Trust Center Home</a> · <a href="./docs.html">Documentation</a> · <a href="./privacy.html">Privacy Policy</a> · <a href="./eula.html">EULA</a> · <a href="../security.html">Security &amp; Zero-Egress</a> · <a href="../sla.html">Support &amp; SLA</a></nav>
+    <div class="card">
+      <span class="badge">Zero-Egress · Built for Runs on Atlassian</span>
+      <h1 style="margin-top:10px">AuditProof vs. Comala Document Management (2027 Honest Comparison)</h1>
+      <p style="color:var(--muted);margin-bottom:0">Why modern SOC 2, ISO 42001 &amp; EU AI Act engineering teams switch to zero-egress Forge governance at <strong>up to 47% lower published list cost at 50 seats</strong>.</p>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0">Interactive Comala vs. Forge TCO Calculator (100% Client-Side, Zero Egress)</h2>
+      <p style="color:var(--muted);font-size:0.9rem;margin-top:0">Estimate annual Atlassian Cloud subscription savings plus security-review overhead across published list tiers. All calculations run locally in your browser.</p>
+
+      <div class="tco-controls">
+        <div style="flex:1;min-width:240px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <label for="seatSlider" style="font-weight:700">Atlassian Cloud Licensed Users</label>
+            <strong id="seatDisplay" style="color:var(--accent);font-size:1.1rem">50 seats</strong>
+          </div>
+          <input id="seatSlider" type="range" min="10" max="1000" step="10" value="50" />
+          <div class="tco-presets">
+            <button type="button" class="preset-btn" data-seats="10">10 seats (Free)</button>
+            <button type="button" class="preset-btn active" data-seats="50">50 seats</button>
+            <button type="button" class="preset-btn" data-seats="100">100 seats</button>
+            <button type="button" class="preset-btn" data-seats="250">250 seats</button>
+            <button type="button" class="preset-btn" data-seats="500">500 seats</button>
+            <button type="button" class="preset-btn" data-seats="1000">1,000 seats</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <label><input id="includeSecurityToggle" type="checkbox" /> Include estimated annual external-egress vendor security review overhead ($1,500/yr avoided via Zero-Egress Forge)</label>
+      </div>
+
+      <div class="tco-grid">
+        <div class="tco-box">
+          <div class="tco-lbl">Comala Cloud (Published Est.)</div>
+          <div id="comalaCost" class="tco-val">$1,185 / yr</div>
+          <div id="comalaNote" class="tco-sub">Confluence-only list estimate</div>
+        </div>
+        <div class="tco-box">
+          <div class="tco-lbl">AuditProof Forge (Published Est.)</div>
+          <div id="auditproofCost" class="tco-val" style="color:var(--accent)">$625 / yr</div>
+          <div id="auditproofNote" class="tco-sub">Jira + Confluence · Zero Egress</div>
+        </div>
+        <div class="tco-box ok">
+          <div class="tco-lbl">Estimated Annual Savings</div>
+          <div id="savingsVal" class="tco-val" style="color:var(--ok)">$560 / yr (47%)</div>
+          <div id="savings3Yr" class="tco-sub">3-Year TCO Savings: $1,680</div>
+        </div>
+      </div>
+      <p style="color:var(--muted);font-size:0.78rem;margin:12px 0 0">Methodology: Illustrative comparison based on published July 2026 Atlassian Marketplace annual Cloud list tiers for Comala Document Management (Confluence-only) versus AuditProof target list pricing (free for &le;10 users; $625/yr at 50 seats; ~$8,000/yr at 1,000 seats). Actual Atlassian Marketplace quotes may vary by billing cycle, discounts, and currency.</p>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0">Honest Side-by-Side Comparison</h2>
+      <table>
+        <thead><tr><th>Dimension</th><th>Comala Document Management (Appfire)</th><th>AuditProof (Hypnotic Assembly LLC)</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Architecture &amp; Egress</strong></td><td>Legacy Connect/Hybrid footprint; external service review required</td><td><strong>100% Native Atlassian Forge (Built for Runs on Atlassian)</strong> — zero external servers or egress</td></tr>
+          <tr><td><strong>Confluence Policy Sign-Off &amp; Drift</strong></td><td>Multi-state document workflows &amp; e-signatures</td><td>Version-bound policy sign-off, automatic drift alerts on edit, 30/90/180/365d expiry</td></tr>
+          <tr><td><strong>Jira AI-Change Attestation (ISO 42001 / EU AI Act)</strong></td><td>Not included (Confluence-only)</td><td><strong>Native Jira Issue Panel + Global Evidence Vault</strong> with SHA-256 tamper-evident sealing</td></tr>
+          <tr><td><strong>Developer IDE &amp; PR Provenance</strong></td><td>None</td><td>Imports sanitized local JSON rollups from <strong>TokenGuard IDE</strong> (VS Code / Open VSX)</td></tr>
+          <tr><td><strong>Published List Price (50 Seats)</strong></td><td>$1,185/yr (Jul 2026 Cloud list)</td><td><strong>$625/yr</strong> (Free for &le;10 users) — <strong>~47% lower</strong></td></tr>
+          <tr><td><strong>Published List Price (1,000 Seats)</strong></td><td>$10,980/yr (Jul 2026 Cloud list)</td><td><strong>~$8,000/yr</strong> (~27% lower, and covers both Jira AI-change &amp; Confluence policy audits)</td></tr>
+        </tbody>
+      </table>
+      <h2>When to Stay on Comala vs. Switch to AuditProof</h2>
+      <ul>
+        <li><strong>Stay on Comala</strong> if you depend on complex multi-space publishing or custom 10-state FDA 21 CFR Part 11 enterprise document routing already deployed across thousands of spaces.</li>
+        <li><strong>Choose AuditProof</strong> if you need fast, zero-egress <strong>SOC 2, ISO 42001, and EU AI Act</strong> audit readiness across <em>both</em> Jira and Confluence without sending a single byte outside Atlassian Cloud.</li>
+      </ul>
+    </div>
+    <footer>&copy; 2026–2027 Hypnotic Assembly LLC (Pennsylvania) · Zero-Egress AI Engineering Governance &amp; Compliance · Support: <a href="mailto:support@hypnoticassembly.com">support@hypnoticassembly.com</a> (or GitHub Issues)</footer>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+      const TIERS = [
+        { seats: 10, comala: 100, auditproof: 0 },
+        { seats: 50, comala: 1185, auditproof: 625 },
+        { seats: 100, comala: 2370, auditproof: 1250 },
+        { seats: 250, comala: 4850, auditproof: 2800 },
+        { seats: 500, comala: 7600, auditproof: 4900 },
+        { seats: 1000, comala: 10980, auditproof: 8000 },
+      ];
+
+      function interpolatePrice(seats, key) {
+        if (seats <= TIERS[0].seats) return TIERS[0][key];
+        for (let i = 1; i < TIERS.length; i++) {
+          const prev = TIERS[i - 1];
+          const cur = TIERS[i];
+          if (seats <= cur.seats) {
+            const ratio = (seats - prev.seats) / (cur.seats - prev.seats);
+            return Math.round(prev[key] + ratio * (cur[key] - prev[key]));
+          }
+        }
+        return TIERS[TIERS.length - 1][key];
+      }
+
+      const fmt = (n) => '$' + Math.round(n).toLocaleString('en-US');
+      const slider = document.getElementById('seatSlider');
+      const secToggle = document.getElementById('includeSecurityToggle');
+      const presets = document.querySelectorAll('.preset-btn');
+
+      function update() {
+        const seats = Number(slider.value);
+        const addSec = secToggle.checked ? 1500 : 0;
+        const comalaBase = interpolatePrice(seats, 'comala');
+        const apBase = interpolatePrice(seats, 'auditproof');
+        const comalaTotal = comalaBase + addSec;
+        const savings = Math.max(0, comalaTotal - apBase);
+        const pct = comalaTotal > 0 ? Math.round((savings / comalaTotal) * 100) : 0;
+
+        document.getElementById('seatDisplay').textContent = `${seats.toLocaleString('en-US')} seats`;
+        document.getElementById('comalaCost').textContent = `${fmt(comalaTotal)} / yr`;
+        document.getElementById('comalaNote').textContent = addSec
+          ? `${fmt(comalaBase)} list + ${fmt(addSec)} external vendor review`
+          : 'Confluence-only list estimate';
+        document.getElementById('auditproofCost').textContent = apBase === 0 ? '$0 / yr (Free)' : `${fmt(apBase)} / yr`;
+        document.getElementById('auditproofNote').textContent = apBase === 0
+          ? 'Free forever for <= 10 users · Zero Egress'
+          : 'Jira + Confluence · Zero Egress';
+        document.getElementById('savingsVal').textContent = `${fmt(savings)} / yr (${pct}%)`;
+        document.getElementById('savings3Yr').textContent = `3-Year TCO Savings: ${fmt(savings * 3)}`;
+
+        presets.forEach((btn) => {
+          btn.classList.toggle('active', Number(btn.getAttribute('data-seats')) === seats);
+        });
+      }
+
+      slider.addEventListener('input', update);
+      secToggle.addEventListener('change', update);
+      presets.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          slider.value = btn.getAttribute('data-seats');
+          update();
+        });
+      });
+      update();
+    })();
+  </script>
+</body>
+</html>

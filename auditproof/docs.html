@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AuditProof — Documentation — Hypnotic Assembly LLC</title>
+  <style>
+    :root { --bg:#0b1020; --card:#121933; --border:#243056; --fg:#e8eefc; --muted:#9fb0d8; --accent:#5b8cff; --ok:#34d399; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--fg); line-height:1.6; }
+    .wrap { max-width:920px; margin:0 auto; padding:32px 20px 64px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:24px; margin-bottom:20px; }
+    h1,h2,h3 { margin-top:0; line-height:1.25; }
+    h1 { font-size:1.85rem; }
+    h2 { font-size:1.25rem; margin-top:24px; border-bottom:1px solid var(--border); padding-bottom:6px; }
+    h3 { font-size:1.05rem; margin-top:18px; }
+    a { color:var(--accent); text-decoration:none; }
+    a:hover { text-decoration:underline; }
+    nav { display:flex; flex-wrap:wrap; gap:12px; margin-bottom:20px; font-size:0.9rem; }
+    .badge { display:inline-block; padding:3px 10px; border-radius:999px; font-size:0.78rem; font-weight:600; background:rgba(52,211,153,.14); color:var(--ok); border:1px solid rgba(52,211,153,.35); }
+    code { background:#080c18; padding:2px 6px; border-radius:5px; font-size:0.88em; }
+    ol,ul { padding-left:22px; }
+    li { margin-bottom:6px; }
+    footer { margin-top:36px; font-size:0.85rem; color:var(--muted); border-top:1px solid var(--border); padding-top:16px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav><a href="../index.html">Trust Center Home</a> · <a href="./docs.html">Documentation</a> · <a href="./privacy.html">Privacy Policy</a> · <a href="./eula.html">EULA</a> · <a href="./comala-alternative.html">Comala Alternative</a> · <a href="../security.html">Security &amp; Zero-Egress</a> · <a href="../sla.html">Support &amp; SLA</a></nav>
+    <div class="card">
+      <span class="badge">Zero-Egress · Built for Runs on Atlassian</span>
+      <h1 style="margin-top:10px">AuditProof — Documentation</h1>
+      <p style="color:var(--muted);margin-bottom:0">Zero-Egress AI Change &amp; SOC 2 / ISO 42001 Evidence Vault for Jira &amp; Confluence.</p>
+    </div>
+    <div class="card">
+      <p>Welcome to <strong>AuditProof</strong>, the 100% native Atlassian Forge (zero-egress) SOC 2, ISO 42001, and AI-Change Evidence Vault for Jira Cloud and Confluence Cloud.</p>
+
+      <h2>1. Installation &amp; Zero-Egress Verification</h2>
+      <ol>
+        <li>Install <strong>AuditProof</strong> from the Atlassian Marketplace onto your Jira Cloud and/or Confluence Cloud site.</li>
+        <li>Confirm zero external egress in <strong>Manage Apps</strong> — AuditProof requests zero external network egress and stores all records strictly in your Atlassian Forge tenant (<code>@forge/kvs</code>).</li>
+        <li>No API keys, webhooks, or external SaaS accounts are required.</li>
+      </ol>
+
+      <h2>2. Recording AI-Assisted Changes in Jira</h2>
+      <ol>
+        <li>Open any Jira issue and click the <strong>AuditProof — AI &amp; Compliance Attestation</strong> panel.</li>
+        <li>Toggle <strong>AI tools assisted in code, config, or architecture</strong> if AI tools contributed to the ticket.</li>
+        <li>Select:
+          <ul>
+            <li><strong>AI Tools Used</strong> (e.g., Claude, GitHub Copilot, Cursor, Gemini, OpenAI)</li>
+            <li><strong>EU AI Act / Change Risk Tier</strong> (<code>None</code>, <code>Minimal</code>, <code>Limited</code>, or <code>High</code>)</li>
+            <li><strong>Applicable Audit Frameworks</strong> (<code>SOC 2</code>, <code>ISO 27001</code>, <code>ISO 42001</code>, <code>EU AI Act</code>, <code>HIPAA</code>)</li>
+          </ul>
+        </li>
+        <li>Toggle <strong>Human peer review completed</strong> once peer review is finished. AuditProof stamps your opaque Atlassian <code>accountId</code> and generates a deterministic <strong>SHA-256 seal</strong>.</li>
+        <li><em>(Optional)</em> Paste a <strong>TokenGuard IDE</strong> SOC 2 JSON audit rollup summary to attach aggregate secret-redaction and budget-guard counts to the ticket. Any JSON containing source code, prompts, or raw credentials is automatically rejected.</li>
+        <li>Click <strong>Seal &amp; Save Attestation</strong>.</li>
+      </ol>
+
+      <h3>Compliance Status Badges</h3>
+      <ul>
+        <li><strong>COMPLIANT (Green):</strong> AI-assisted change reviewed and sealed by a human reviewer.</li>
+        <li><strong>PENDING REVIEW (Blue):</strong> Minimal/Limited risk AI change awaiting human sign-off.</li>
+        <li><strong>ACTION REQUIRED (Red):</strong> High-risk AI change missing mandatory human review.</li>
+        <li><strong>NOT APPLICABLE (Gray):</strong> Issue explicitly attested as non-AI-assisted.</li>
+      </ul>
+
+      <h2>3. Tracking Policy Reviews in Confluence</h2>
+      <ol>
+        <li>Open any Confluence policy, SOP, or runbook page (e.g., <em>AI Acceptable Use Policy</em>, <em>Incident Response Plan</em>).</li>
+        <li>Click <strong>Policy Sign-Off</strong> in the page content byline at the top of the page.</li>
+        <li>Choose a review cadence (<strong>30, 90, 180, or 365 days</strong>), select applicable compliance frameworks, add optional review notes, and click <strong>Sign Off Current Version (vN)</strong>.</li>
+        <li>AuditProof automatically updates the byline badge:
+          <ul>
+            <li><code>Verified (Xd left)</code> — Current version matches signed-off version and is within review cadence.</li>
+            <li><code>Review Due in Xd</code> — Within 14 days of next scheduled review.</li>
+            <li><code>Review Overdue (Xd)</code> — Past scheduled review date.</li>
+            <li><code>Re-Review Needed (vN)</code> — Page was edited after the last sign-off, immediately flagging version drift for auditors.</li>
+          </ul>
+        </li>
+      </ol>
+
+      <h2>4. Exporting Evidence for SOC 2 / ISO 42001 Auditors</h2>
+      <ol>
+        <li>Navigate to <strong>Jira Settings → Apps → AuditProof Evidence Vault</strong>.</li>
+        <li>Verify the top-right badge reads <strong>ALL SHA-256 SEALS VALID</strong>.</li>
+        <li>Click <strong>Generate Auditor CSV (Formula-Safe)</strong> for spreadsheet/Vanta/Drata import (neutralizing all 6 OWASP prefixes: <code>=</code>, <code>+</code>, <code>-</code>, <code>@</code>, tab, and CR), or <strong>Generate Sealed JSON Bundle</strong> for a cryptographically signed master bundle (<code>bundleSha256</code>).</li>
+        <li>Copy the generated output directly into your audit evidence folder.</li>
+      </ol>
+
+      <h2>5. GDPR / Departed Account Anonymization</h2>
+      <p>AuditProof never stores user display names or emails — only opaque Atlassian <code>accountId</code> strings. In addition to the automated weekly <code>auditproof-gdpr-cleanup</code> scheduled trigger, when an employee departs and their Atlassian account is closed:</p>
+      <ol>
+        <li>Open <strong>AuditProof Evidence Vault</strong>.</li>
+        <li>Paste one or more closed Atlassian <code>accountId</code> values into <strong>GDPR / Departed Account Anonymization</strong> and click <strong>Anonymize Closed Accounts</strong>.</li>
+        <li>AuditProof replaces those IDs with <code>anonymized-closed-account</code> and recalculates each record's SHA-256 seal so historical audit trails stay intact without retaining departed identifiers.</li>
+      </ol>
+
+      <h2>6. Support</h2>
+      <p>For questions, feature requests, or security inquiries, contact <strong>Hypnotic Assembly LLC</strong> at <a href="mailto:support@hypnoticassembly.com"><code>support@hypnoticassembly.com</code></a> (or <a href="mailto:security@hypnoticassembly.com"><code>security@hypnoticassembly.com</code></a> for security disclosures).</p>
+    </div>
+    <footer>&copy; 2026–2027 Hypnotic Assembly LLC (Pennsylvania) · Zero-Egress AI Engineering Governance &amp; Compliance · Support: <a href="mailto:support@hypnoticassembly.com">support@hypnoticassembly.com</a> (or GitHub Issues)</footer>
+  </div>
+</body>
+</html>

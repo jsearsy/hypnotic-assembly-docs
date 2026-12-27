@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChangeProof — Documentation — Hypnotic Assembly LLC</title>
+  <style>
+    :root { --bg:#0b1020; --card:#121933; --border:#243056; --fg:#e8eefc; --muted:#9fb0d8; --accent:#5b8cff; --ok:#34d399; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--fg); line-height:1.6; }
+    .wrap { max-width:920px; margin:0 auto; padding:32px 20px 64px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:24px; margin-bottom:20px; }
+    h1,h2,h3 { margin-top:0; line-height:1.25; }
+    h1 { font-size:1.85rem; }
+    h2 { font-size:1.25rem; margin-top:24px; border-bottom:1px solid var(--border); padding-bottom:6px; }
+    h3 { font-size:1.05rem; margin-top:18px; }
+    a { color:var(--accent); text-decoration:none; }
+    a:hover { text-decoration:underline; }
+    nav { display:flex; flex-wrap:wrap; gap:12px; margin-bottom:20px; font-size:0.9rem; }
+    .badge { display:inline-block; padding:3px 10px; border-radius:999px; font-size:0.78rem; font-weight:600; background:rgba(52,211,153,.14); color:var(--ok); border:1px solid rgba(52,211,153,.35); }
+    code { background:#080c18; padding:2px 6px; border-radius:5px; font-size:0.88em; }
+    pre { background:#080c18; padding:14px; border-radius:10px; overflow:auto; border:1px solid var(--border); }
+    ol,ul { padding-left:22px; }
+    li { margin-bottom:6px; }
+    footer { margin-top:36px; font-size:0.85rem; color:var(--muted); border-top:1px solid var(--border); padding-top:16px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav><a href="../index.html">Trust Center Home</a> · <a href="./docs.html">Documentation</a> · <a href="./privacy.html">Privacy Policy</a> · <a href="./eula.html">EULA</a> · <a href="../security.html">Security &amp; Zero-Egress</a> · <a href="../sla.html">Support &amp; SLA</a></nav>
+    <div class="card">
+      <span class="badge">Zero-Egress · Built for Runs on Atlassian</span>
+      <h1 style="margin-top:10px">ChangeProof — Documentation</h1>
+      <p style="color:var(--muted);margin-bottom:0">Zero-Egress JSM AI-Change CAB Gate for SOC 2 CC8.1, ISO 42001 &amp; EU AI Act Change Governance.</p>
+    </div>
+    <div class="card">
+      <p>Welcome to <strong>ChangeProof</strong>, the 100% native Atlassian Forge (zero-egress) Change Advisory Board (CAB) Gate for Jira Service Management (JSM) and Jira Cloud.</p>
+
+      <h2>1. Installation &amp; Zero-Egress Verification</h2>
+      <ol>
+        <li>Install <strong>ChangeProof</strong> onto your Jira Service Management Cloud site via the Atlassian Marketplace.</li>
+        <li>Verify in <strong>Manage Apps</strong> that ChangeProof requests zero external network egress (<code>permissions.external</code> and <code>remotes</code> are omitted from <code>manifest.yml</code>).</li>
+        <li>All CAB policies and SHA-256 chained decision receipts are stored strictly inside your Atlassian tenant via <code>@forge/kvs</code>.</li>
+      </ol>
+
+      <h2>2. 60-Second Setup &amp; Turnkey Governance Presets</h2>
+      <ol>
+        <li>Open <strong>Apps → ChangeProof CAB Governance</strong> in Jira / Jira Service Management.</li>
+        <li>Select one of the three turnkey compliance presets:
+          <ul>
+            <li><strong>Startup Fast-Track</strong> — Lightweight separation-of-duties (SoD) and rollback check for growing engineering teams.</li>
+            <li><strong>SOC 2 CC8.1 Standard</strong> — Enforces independent peer approval, rollback documentation, and SHA-256 chained change receipts.</li>
+            <li><strong>Regulated ISO 42001 &amp; EU AI Act</strong> — Enforces high-risk AI quorum approvals, production freeze windows, and mandatory risk-tier attestations.</li>
+          </ul>
+        </li>
+        <li>Click <strong>Load Sample AI Change Request</strong> to inspect a live SHA-256 chained decision receipt immediately, or open any Change Request issue to use the <strong>ChangeProof — AI-Change CAB Gate</strong> panel.</li>
+      </ol>
+
+      <h2>3. Enforcing the JSM Workflow Validator</h2>
+      <ol>
+        <li>Edit your JSM Change Request workflow and select the approval/deployment transition (e.g., <em>Pending CAB → Approved for Production</em>).</li>
+        <li>Add the <strong>ChangeProof AI-Change CAB Gate Validator</strong> workflow validator to the transition.</li>
+        <li>ChangeProof deterministically evaluates separation of duties (submitter cannot self-approve), AI risk-tier quorum requirements, rollback plan presence, and active production freeze windows before allowing transition.</li>
+      </ol>
+
+      <h2>4. Exporting Auditor Evidence (CSV &amp; Sealed JSON)</h2>
+      <ol>
+        <li>Open <strong>Apps → ChangeProof CAB Governance</strong> and verify the chain integrity badge confirms all SHA-256 links are intact.</li>
+        <li>Export a formula-safe auditor CSV (neutralizing all 6 OWASP prefixes: <code>=</code>, <code>+</code>, <code>-</code>, <code>@</code>, tab, and CR) or a sealed JSON ledger bundle for SOC 2 CC8.1, ISO 42001, or EU AI Act audits.</li>
+      </ol>
+
+      <h2>5. GDPR / Departed Account Anonymization</h2>
+      <p>ChangeProof stores only opaque Atlassian <code>accountId</code> strings (never email addresses, display names, source code, or raw AI prompts). An automated weekly scheduled trigger (<code>cab-gdpr-cleanup</code>) and on-demand admin control replace departed closed accounts with <code>anonymized-closed-account</code> and re-seal the SHA-256 ledger chain.</p>
+
+      <h2>6. Support</h2>
+      <p>For questions, feature requests, or security inquiries, contact <strong>Hypnotic Assembly LLC</strong> at <a href="mailto:support@hypnoticassembly.com"><code>support@hypnoticassembly.com</code></a> (or <a href="mailto:security@hypnoticassembly.com"><code>security@hypnoticassembly.com</code></a> for security disclosures).</p>
+    </div>
+    <footer>&copy; 2026–2027 Hypnotic Assembly LLC (Pennsylvania) · Zero-Egress AI Engineering Governance &amp; Compliance · Support: <a href="mailto:support@hypnoticassembly.com">support@hypnoticassembly.com</a> (or GitHub Issues)</footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AuditProof — Privacy Policy — Hypnotic Assembly LLC</title>
+  <style>
+    :root { --bg:#0b1020; --card:#121933; --border:#243056; --fg:#e8eefc; --muted:#9fb0d8; --accent:#5b8cff; --ok:#34d399; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--fg); line-height:1.6; }
+    .wrap { max-width:920px; margin:0 auto; padding:32px 20px 64px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:24px; margin-bottom:20px; }
+    h1,h2,h3 { margin-top:0; line-height:1.25; }
+    h1 { font-size:1.85rem; }
+    h2 { font-size:1.25rem; margin-top:24px; border-bottom:1px solid var(--border); padding-bottom:6px; }
+    a { color:var(--accent); text-decoration:none; }
+    a:hover { text-decoration:underline; }
+    nav { display:flex; flex-wrap:wrap; gap:12px; margin-bottom:20px; font-size:0.9rem; }
+    .badge { display:inline-block; padding:3px 10px; border-radius:999px; font-size:0.78rem; font-weight:600; background:rgba(52,211,153,.14); color:var(--ok); border:1px solid rgba(52,211,153,.35); }
+    code { background:#080c18; padding:2px 6px; border-radius:5px; font-size:0.88em; }
+    ul { padding-left:22px; }
+    li { margin-bottom:6px; }
+    footer { margin-top:36px; font-size:0.85rem; color:var(--muted); border-top:1px solid var(--border); padding-top:16px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav><a href="../index.html">Trust Center Home</a> · <a href="./docs.html">Documentation</a> · <a href="./privacy.html">Privacy Policy</a> · <a href="./eula.html">EULA</a> · <a href="../security.html">Security &amp; Zero-Egress</a> · <a href="../sla.html">Support &amp; SLA</a></nav>
+    <div class="card">
+      <span class="badge">Zero-Egress · Built for Runs on Atlassian</span>
+      <h1 style="margin-top:10px">AuditProof — Privacy Policy</h1>
+      <p style="color:var(--muted);margin-bottom:0">Zero external data egress. Opaque accountId only. Automated weekly GDPR closed-account anonymization.</p>
+    </div>
+    <div class="card">
+      <p>
+        <strong>Effective Date:</strong> January 1, 2027<br />
+        <strong>Vendor:</strong> Hypnotic Assembly LLC (Pennsylvania, United States)<br />
+        <strong>Product:</strong> AuditProof — SOC 2, ISO 42001 &amp; AI-Change Evidence Vault for Jira &amp; Confluence<br />
+        <strong>Privacy Contact:</strong> <a href="mailto:privacy@hypnoticassembly.com"><code>privacy@hypnoticassembly.com</code></a> · <strong>Support:</strong> <a href="mailto:support@hypnoticassembly.com"><code>support@hypnoticassembly.com</code></a>
+      </p>
+
+      <h2>1. Zero External Egress ("Runs on Atlassian" Architecture)</h2>
+      <p>AuditProof is engineered exclusively on the Atlassian Forge platform with <strong>zero external egress permissions</strong> (<code>permissions.external</code> and <code>remotes</code> are omitted from <code>manifest.yml</code>).</p>
+      <ul>
+        <li><strong>No External Servers:</strong> AuditProof does not transmit, copy, mirror, or proxy customer data to any server operated by Hypnotic Assembly LLC or any third party.</li>
+        <li><strong>No Third-Party Subprocessors:</strong> Because all compute and storage run strictly inside Atlassian Forge (<code>@forge/kvs</code>), Hypnotic Assembly LLC uses <strong>zero external data subprocessors</strong> for AuditProof runtime data.</li>
+        <li><strong>Data Residency Inheritance:</strong> All attestation records are stored inside Atlassian Forge Key-Value Storage (<code>@forge/kvs</code>) within your Atlassian tenant and automatically inherit your Atlassian Cloud Data Residency region.</li>
+      </ul>
+
+      <h2>2. Data Collected &amp; Stored Inside Your Atlassian Tenant</h2>
+      <p>AuditProof requests only the minimum scopes required to function:</p>
+      <ul>
+        <li><code>storage:app</code> — Stores JSON attestation records and integrity seals inside your Forge tenant.</li>
+        <li><code>read:jira-work</code> — Reads the issue key and summary of the Jira issue you explicitly attest.</li>
+        <li><code>read:page:confluence</code> — Reads the page title, space ID, and version number of Confluence pages you sign off so version drift can be detected.</li>
+      </ul>
+      <p>AuditProof intentionally minimizes personal data:</p>
+      <ul>
+        <li><strong>Opaque Identifiers Only:</strong> AuditProof stores only Atlassian's opaque <code>accountId</code> for reviewers and policy owners. It <strong>never</strong> stores email addresses, display names, phone numbers, IP addresses, or source code.</li>
+        <li><strong>Optional Metric Imports:</strong> When users paste a TokenGuard IDE JSON summary, an automated privacy guard rejects payloads containing <code>prompt</code>, <code>code</code>, <code>source_code</code>, <code>messages</code>, <code>api_key</code>, or raw secret patterns (<code>sk_live_</code>, <code>AKIA</code>, <code>ghp_</code>, private keys).</li>
+      </ul>
+
+      <h2>3. Data Retention, Deletion &amp; GDPR Rights</h2>
+      <ul>
+        <li><strong>Tenant Control:</strong> All data resides exclusively inside your Atlassian Cloud tenant. Uninstalling AuditProof triggers Atlassian Forge's standard app-storage cleanup lifecycle.</li>
+        <li><strong>Departed User Anonymization:</strong> Jira Administrators can immediately anonymize closed Atlassian <code>accountId</code> values from the <strong>AuditProof Evidence Vault</strong> admin page (and via the weekly <code>auditproof-gdpr-cleanup</code> scheduled trigger). Anonymization replaces departed IDs with <code>anonymized-closed-account</code> while re-sealing SHA-256 audit hashes.</li>
+        <li><strong>No Vendor Access:</strong> Hypnotic Assembly LLC cannot view, query, or export your Forge tenant data unless you voluntarily send an exported file to our support team.</li>
+      </ul>
+
+      <h2>4. Security</h2>
+      <ul>
+        <li>Every Jira attestation and Confluence policy sign-off is sealed with a canonical SHA-256 integrity digest verified on read and export.</li>
+        <li>CSV auditor exports neutralize spreadsheet formula-injection across all 6 OWASP prefixes (<code>=</code>, <code>+</code>, <code>-</code>, <code>@</code>, tab, and CR).</li>
+      </ul>
+
+      <h2>5. Policy Updates</h2>
+      <p>Material changes to this Privacy Policy will be published with an updated effective date prior to taking effect.</p>
+    </div>
+    <footer>&copy; 2026–2027 Hypnotic Assembly LLC (Pennsylvania) · Zero-Egress AI Engineering Governance &amp; Compliance · Support: <a href="mailto:support@hypnoticassembly.com">support@hypnoticassembly.com</a> (or GitHub Issues)</footer>
+  </div>
+</body>
+</html>

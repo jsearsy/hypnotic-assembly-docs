@@ -1,0 +1,4135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1020" />
+  <meta name="description" content="Zero-Egress Desktop PWA HUD for HarnessKit Agent Harnesses, Sub-Harness Isolation Walls, 3-Tier Memory Boundaries & Failure-to-Gate Loops." />
+  <title>HarnessKit HUD — Zero-Egress Agent Harness Console</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <style>
+    :root {
+      --bg: #0b1020;
+      --bg-elev: #111831;
+      --card: #141c38;
+      --card-2: #0f162d;
+      --border: #25335c;
+      --border-strong: #39508c;
+      --fg: #eaf0ff;
+      --muted: #98a9d2;
+      --accent: #5b8cff;
+      --accent-soft: rgba(91, 140, 255, 0.16);
+      --ok: #34d399;
+      --ok-soft: rgba(52, 211, 153, 0.14);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.14);
+      --err: #f87171;
+      --err-soft: rgba(248, 113, 113, 0.14);
+      --purple: #a78bfa;
+      --purple-soft: rgba(167, 139, 250, 0.14);
+      --cyan: #38bdf8;
+      --cyan-soft: rgba(56, 189, 248, 0.14);
+      --code-bg: #080d1b;
+      --shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root:not([data-theme="dark"]) {
+        --bg: #f3f6fc;
+        --bg-elev: #ffffff;
+        --card: #ffffff;
+        --card-2: #f8faff;
+        --border: #d7e0f2;
+        --border-strong: #9bb3e6;
+        --fg: #101933;
+        --muted: #526288;
+        --accent: #2c5ef0;
+        --accent-soft: rgba(44, 94, 240, 0.1);
+        --ok: #059669;
+        --ok-soft: rgba(5, 150, 105, 0.12);
+        --warn: #b45309;
+        --warn-soft: rgba(180, 83, 9, 0.12);
+        --err: #dc2626;
+        --err-soft: rgba(220, 38, 38, 0.1);
+        --purple: #6d28d9;
+        --purple-soft: rgba(109, 40, 217, 0.1);
+        --cyan: #0284c7;
+        --cyan-soft: rgba(2, 132, 199, 0.1);
+        --code-bg: #eef2fb;
+        --shadow: 0 8px 24px rgba(16, 25, 51, 0.08);
+      }
+    }
+
+    :root[data-theme="light"] {
+      --bg: #f3f6fc;
+      --bg-elev: #ffffff;
+      --card: #ffffff;
+      --card-2: #f8faff;
+      --border: #d7e0f2;
+      --border-strong: #9bb3e6;
+      --fg: #101933;
+      --muted: #526288;
+      --accent: #2c5ef0;
+      --accent-soft: rgba(44, 94, 240, 0.1);
+      --ok: #059669;
+      --ok-soft: rgba(5, 150, 105, 0.12);
+      --warn: #b45309;
+      --warn-soft: rgba(180, 83, 9, 0.12);
+      --err: #dc2626;
+      --err-soft: rgba(220, 38, 38, 0.1);
+      --purple: #6d28d9;
+      --purple-soft: rgba(109, 40, 217, 0.1);
+      --cyan: #0284c7;
+      --cyan-soft: rgba(2, 132, 199, 0.1);
+      --code-bg: #eef2fb;
+      --shadow: 0 8px 24px rgba(16, 25, 51, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .app {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 18px 18px 48px;
+    }
+
+    /* Top Bar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand img {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .brand .sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .top-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Pills & Buttons */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .pill.ok { background: var(--ok-soft); color: var(--ok); border-color: rgba(52, 211, 153, 0.35); }
+    .pill.accent { background: var(--accent-soft); color: var(--accent); border-color: rgba(91, 140, 255, 0.35); }
+    .pill.warn { background: var(--warn-soft); color: var(--warn); border-color: rgba(251, 191, 36, 0.35); }
+    .pill.err { background: var(--err-soft); color: var(--err); border-color: rgba(248, 113, 113, 0.35); }
+    .pill.purple { background: var(--purple-soft); color: var(--purple); border-color: rgba(167, 139, 250, 0.35); }
+    .pill.cyan { background: var(--cyan-soft); color: var(--cyan); border-color: rgba(56, 189, 248, 0.35); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--fg);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.08s ease;
+    }
+    .btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+    .btn:active { transform: translateY(1px); }
+    .btn.primary {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+    .btn.primary:hover { filter: brightness(1.08); }
+    .btn.ok-btn {
+      background: var(--ok-soft);
+      color: var(--ok);
+      border-color: rgba(52, 211, 153, 0.45);
+    }
+    .btn.small { padding: 5px 9px; font-size: 0.76rem; border-radius: 8px; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Data Source Bar */
+    .source-panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .source-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .mode-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .mode-btn {
+      padding: 6px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mode-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+    .source-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .input, select {
+      background: var(--code-bg);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 0.82rem;
+      font-family: inherit;
+    }
+    .input:focus, select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .status-line {
+      margin-top: 8px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .notice {
+      padding: 8px 12px;
+      border-radius: 9px;
+      font-size: 0.78rem;
+      background: var(--warn-soft);
+      color: var(--warn);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      margin-top: 8px;
+    }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .kpi .label {
+      font-size: 0.73rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .kpi .val {
+      font-size: 1.32rem;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+    .kpi .hint {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Main Tabs */
+    .nav-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    .tab-btn {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    /* Cards & Grids */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .card h2 {
+      margin: 0 0 6px;
+      font-size: 1.05rem;
+    }
+    .card h3 {
+      margin: 0 0 6px;
+      font-size: 0.94rem;
+    }
+    .muted { color: var(--muted); font-size: 0.84rem; }
+    code {
+      background: var(--code-bg);
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.82em;
+    }
+
+    /* Tab 1: Flow Topology */
+    .flow-wrap {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(150px, 1fr));
+      gap: 12px;
+      overflow-x: auto;
+      padding: 6px 2px 12px;
+    }
+    .flow-col {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: relative;
+    }
+    .flow-col-title {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      font-weight: 700;
+      padding-bottom: 6px;
+      border-bottom: 1px dashed var(--border);
+    }
+    .flow-node {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 0.78rem;
+      transition: all 0.18s ease;
+    }
+    .flow-node .node-title { font-weight: 700; margin-bottom: 2px; }
+    .flow-node .node-sub { color: var(--muted); font-size: 0.72rem; }
+    .flow-node.dim { opacity: 0.35; }
+    .flow-node.lit {
+      border-color: var(--ok);
+      box-shadow: 0 0 0 2px var(--ok-soft), 0 0 18px rgba(52, 211, 153, 0.2);
+      transform: translateY(-1px);
+    }
+    .trace-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .trace-card {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 11px 12px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .trace-card:hover { border-color: var(--accent); }
+    .trace-card.selected {
+      border-color: var(--ok);
+      background: var(--ok-soft);
+    }
+    .trace-detail {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 11px;
+      border: 1px solid var(--border-strong);
+      background: var(--card-2);
+      font-size: 0.84rem;
+    }
+
+    /* Tab 2: Sub-Harnesses */
+    .dept-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 14px;
+    }
+    .dept-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .dept-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .bar-track {
+      height: 8px;
+      background: var(--code-bg);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      margin-top: 4px;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--ok);
+    }
+    .bar-fill.warn { background: var(--warn); }
+    .bar-fill.err { background: var(--err); }
+    .path-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 4px;
+    }
+    .chip {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.72rem;
+      padding: 2px 7px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--code-bg);
+    }
+    .chip.allow { border-color: rgba(52, 211, 153, 0.4); color: var(--ok); }
+    .chip.deny { border-color: rgba(248, 113, 113, 0.4); color: var(--err); }
+    .chip.gate { border-color: rgba(251, 191, 36, 0.4); color: var(--warn); }
+    .mem-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      max-height: 220px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .mem-item {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 0.78rem;
+    }
+
+    /* Tab 3: 3-Tier Memory */
+    .tier-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 14px;
+    }
+    .tier-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .tier-card.t1 { border-top: 3px solid var(--accent); }
+    .tier-card.t2 { border-top: 3px solid var(--ok); }
+    .tier-card.t3 { border-top: 3px solid var(--purple); }
+    .tier-list { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; gap: 8px; }
+    .tier-list li {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 0.8rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Tab 4: Failure -> Gate */
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .fail-item {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 14px;
+      margin-bottom: 10px;
+    }
+    .fail-arrow {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 10px;
+      align-items: center;
+      margin-top: 8px;
+    }
+    @media (max-width: 720px) {
+      .fail-arrow { grid-template-columns: 1fr; }
+      .flow-wrap { grid-template-columns: repeat(5, 220px); }
+    }
+    .fail-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 11px;
+      font-size: 0.81rem;
+    }
+    .fail-box.issue { border-left: 3px solid var(--err); }
+    .fail-box.fix { border-left: 3px solid var(--ok); }
+
+    /* Footer */
+    .footer-card {
+      margin-top: 24px;
+      padding: 14px 18px;
+      border-radius: 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .footer-card a { color: var(--accent); text-decoration: none; font-weight: 600; }
+    .footer-card a:hover { text-decoration: underline; }
+    .hidden { display: none !important; }
+
+    /* Visual Metaphor Switcher */
+    .metaphor-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 12px 0;
+      padding: 10px 12px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .metaphor-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .metaphor-btn {
+      padding: 6px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      font-size: 0.79rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .metaphor-btn:hover { border-color: var(--accent); color: var(--fg); }
+    .metaphor-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+    .metaphor-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Living Brain SVG Metaphor */
+    .brain-stage {
+      background: radial-gradient(circle at 50% 45%, var(--accent-soft), var(--code-bg) 72%);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      overflow-x: auto;
+    }
+    .brain-svg {
+      width: 100%;
+      min-width: 720px;
+      height: auto;
+      display: block;
+    }
+    .brain-wire {
+      fill: none;
+      stroke: var(--border-strong);
+      stroke-width: 2;
+      opacity: 0.4;
+      transition: all 0.25s ease;
+    }
+    .brain-wire.lit {
+      stroke: var(--ok);
+      stroke-width: 3.5;
+      opacity: 1;
+      stroke-dasharray: 8 5;
+      animation: neuralFlow 1.2s linear infinite;
+    }
+    .brain-wire.lit-t1 {
+      stroke: var(--cyan);
+      stroke-width: 3.5;
+      opacity: 1;
+      stroke-dasharray: 8 5;
+      animation: neuralFlow 1.2s linear infinite;
+    }
+    @keyframes neuralFlow {
+      from { stroke-dashoffset: 26; }
+      to { stroke-dashoffset: 0; }
+    }
+    .brain-node { cursor: pointer; transition: opacity 0.2s ease, transform 0.2s ease; }
+    .brain-node.dim { opacity: 0.42; }
+    .brain-node rect, .brain-node ellipse { transition: all 0.2s ease; }
+    .brain-node.lit rect, .brain-node.lit ellipse {
+      stroke: var(--ok);
+      stroke-width: 2.5;
+    }
+
+    /* Workers in a Building Architectural HQ Floorplan */
+    .hq-floorplan {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      background-image:
+        linear-gradient(to right, rgba(91, 140, 255, 0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(91, 140, 255, 0.06) 1px, transparent 1px);
+      background-size: 22px 22px;
+    }
+    .hq-floor {
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      background: var(--card);
+      padding: 12px;
+      margin-bottom: 12px;
+      position: relative;
+    }
+    .hq-floor:last-child { margin-bottom: 0; }
+    .hq-floor-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .hq-entry-row {
+      display: grid;
+      grid-template-columns: 1fr auto 1.4fr;
+      gap: 10px;
+      align-items: center;
+    }
+    @media (max-width: 720px) {
+      .hq-entry-row { grid-template-columns: 1fr; }
+    }
+    .hq-rooms {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 10px;
+    }
+    .hq-room {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      cursor: pointer;
+      position: relative;
+      transition: all 0.2s ease;
+    }
+    .hq-room:hover { border-color: var(--accent); }
+    .hq-room.dim { opacity: 0.45; }
+    .hq-room.lit {
+      border-color: var(--ok);
+      box-shadow: 0 0 0 2px var(--ok-soft), 0 0 18px rgba(52, 211, 153, 0.18);
+    }
+    .desk-lamp {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--border-strong);
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+    .hq-room.lit .desk-lamp {
+      background: var(--ok);
+      box-shadow: 0 0 8px var(--ok), 0 0 14px var(--ok);
+    }
+    .badge-wall {
+      margin-top: 8px;
+      padding: 5px 7px;
+      border-radius: 7px;
+      font-size: 0.7rem;
+      background: var(--err-soft);
+      border: 1px dashed rgba(248, 113, 113, 0.45);
+      color: var(--err);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .hq-vault-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+    }
+    .hq-cabinet {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 0.78rem;
+      transition: all 0.2s ease;
+    }
+    .hq-cabinet.dim { opacity: 0.45; }
+    .hq-cabinet.lit {
+      border-color: var(--ok);
+      box-shadow: 0 0 0 2px var(--ok-soft);
+    }
+    .hq-cabinet.locked {
+      border-color: rgba(167, 139, 250, 0.45);
+      background: var(--purple-soft);
+    }
+
+    /* Custom Metaphor Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 18, 0.74);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1000;
+    }
+    .modal-card {
+      background: var(--card);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      max-width: 680px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+    .modal-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .field label {
+      display: block;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .field .input { width: 100%; }
+    .dept-alias-row {
+      display: grid;
+      grid-template-columns: 110px 64px 1fr;
+      gap: 8px;
+      align-items: center;
+      margin-top: 6px;
+    }
+
+    /* Zero-PII PNG Exporter Toggle */
+    .pii-toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--fg);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+    }
+    .pii-toggle-label input {
+      accent-color: var(--ok);
+      margin: 0;
+      cursor: pointer;
+    }
+
+    /* Metaphor 5: Animated Dual-Mode Flywheel */
+    .flywheel-shell {
+      background: radial-gradient(circle at 26% 42%, var(--accent-soft), var(--code-bg) 72%);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .flywheel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px dashed var(--border);
+    }
+    .fw-mode-toggle {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 11px;
+      background: var(--card);
+      border: 1px solid var(--border);
+    }
+    .fw-mode-btn {
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .fw-mode-btn:hover { color: var(--fg); }
+    .fw-mode-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+    .flywheel-grid {
+      display: grid;
+      grid-template-columns: minmax(300px, 500px) minmax(290px, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+    @media (max-width: 920px) {
+      .flywheel-grid { grid-template-columns: 1fr; }
+    }
+    .fw-svg-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px;
+      position: relative;
+    }
+    .fw-svg {
+      width: 100%;
+      max-width: 480px;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+    }
+    .fw-orbit-group {
+      transform-origin: 300px 300px;
+      animation: fwSpin var(--fw-duration, 8s) linear infinite;
+    }
+    .fw-orbit-group.reverse {
+      animation: fwSpinReverse var(--fw-duration-inner, 11s) linear infinite;
+    }
+    @keyframes fwSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes fwSpinReverse {
+      from { transform: rotate(360deg); }
+      to { transform: rotate(0deg); }
+    }
+    @keyframes fwDragPulse {
+      0%, 100% { opacity: 0.95; stroke-width: 4.5; }
+      50% { opacity: 0.45; stroke-width: 2.5; }
+    }
+    .fw-drag-arc {
+      animation: fwDragPulse 1.6s ease-in-out infinite;
+    }
+    .fw-wedge {
+      cursor: pointer;
+      transition: opacity 0.18s ease, filter 0.18s ease;
+    }
+    .fw-wedge:hover {
+      filter: brightness(1.16);
+    }
+    .fw-wedge:focus {
+      outline: none;
+    }
+    .fw-right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .fw-impact-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (max-width: 540px) {
+      .fw-impact-grid { grid-template-columns: 1fr; }
+    }
+    .fw-impact-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 10px 11px;
+    }
+    .fw-impact-card .lbl {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .fw-impact-card .num {
+      font-size: 1.12rem;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+    .fw-impact-card .sub {
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .fw-drawer {
+      background: var(--card);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .fw-drawer.is-drag {
+      border-color: var(--err);
+      box-shadow: 0 0 0 2px var(--err-soft);
+    }
+    .fw-fix-box {
+      margin-top: 8px;
+      padding: 9px 11px;
+      border-radius: 9px;
+      background: var(--card-2);
+      border-left: 3px solid var(--ok);
+      font-size: 0.79rem;
+    }
+    .fw-sliders-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .fw-slider-row {
+      margin-top: 10px;
+    }
+    .fw-slider-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      margin-bottom: 4px;
+    }
+    .fw-slider-input {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* First-Time Onboarding Banner */
+    .onboarding-banner {
+      background: linear-gradient(135deg, var(--accent-soft), var(--card) 58%);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 18px 20px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+    }
+    .onboarding-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .onboarding-head h2 {
+      margin: 4px 0 4px;
+      font-size: 1.08rem;
+      letter-spacing: -0.01em;
+    }
+    .onboarding-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 12px;
+    }
+    .onboarding-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      transition: border-color 0.15s ease, transform 0.1s ease;
+    }
+    .onboarding-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+    .onboarding-card.recommended {
+      border-color: rgba(52, 211, 153, 0.5);
+      background: linear-gradient(180deg, var(--ok-soft), var(--card) 42%);
+    }
+    .onboarding-card-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+    .onboarding-card p {
+      margin: 0;
+      font-size: 0.8rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .onboarding-tip {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Header / Topbar -->
+    <header class="topbar">
+      <div class="brand">
+        <img src="./icon-192.png" alt="HarnessKit HUD Icon" />
+        <div>
+          <h1>HarnessKit HUD</h1>
+          <div class="sub">Zero-Egress Desktop PWA · Agent Harnesses, Sub-Harness Walls &amp; 3-Tier Memory</div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span id="zeroEgressPill" class="pill ok">100% Zero-Egress · Offline Ready</span>
+        <button id="openOnboardingBtn" class="btn small ok-btn" title="Open the 10-second setup guide to connect your own repository privately">Connect Your Repo</button>
+        <button id="installBtn" class="btn primary hidden" title="Install as standalone Desktop App for Windows Taskbar or macOS Dock">Install App (Pin to Taskbar)</button>
+        <button id="themeBtn" class="btn small" title="Toggle light/dark theme">Theme: Auto</button>
+        <a href="../index.html" class="btn small" style="text-decoration:none">Trust Center</a>
+      </div>
+    </header>
+
+    <!-- First-Time User Onboarding Banner ("Connect Your Own Repo in 10 Seconds") -->
+    <section id="onboardingBanner" class="onboarding-banner" role="region" aria-label="Connect Your Own Repo in 10 Seconds">
+      <div class="onboarding-head">
+        <div>
+          <span class="pill accent">10-Second Zero-Egress Setup</span>
+          <h2>Connect Your Own Repo in 10 Seconds</h2>
+          <div class="muted">You're viewing the fictional <strong>Acme Cloud Demo</strong>. Nothing in this app ever leaves your browser—choose how to load your own <code>.harness/</code> data privately:</div>
+        </div>
+        <button id="dismissOnboardingBtn" class="btn small" title="Hide this setup guide (reopen anytime via Connect Your Repo in the header)">✕ Dismiss</button>
+      </div>
+
+      <div class="onboarding-grid">
+        <div class="onboarding-card recommended">
+          <div>
+            <div class="onboarding-card-title">
+              <span>📂 Pick Local Folder</span>
+              <span class="pill ok">Recommended</span>
+            </div>
+            <p>Instant &amp; offline via <code>showDirectoryPicker()</code> on your repo root or <code>.harness/</code> folder — 3s live auto-refresh, 0 tokens, 0 cloud.</p>
+          </div>
+          <button id="onboardLocalBtn" type="button" class="btn primary" style="justify-content:center">📂 Pick Local Folder Now</button>
+        </div>
+
+        <div class="onboarding-card">
+          <div>
+            <div class="onboarding-card-title">
+              <span>🔗 Connect GitHub Repo</span>
+              <span class="pill cyan">Public or Private</span>
+            </div>
+            <p>Public repo = just type <code>owner/repo</code>; Private repo = paste a read-only GitHub PAT (stored strictly in your browser's <code>localStorage</code>, sent directly to <code>api.github.com</code>, 1-click Clear Token).</p>
+          </div>
+          <button id="onboardGithubBtn" type="button" class="btn" style="justify-content:center">🔗 Open GitHub Live Sync</button>
+        </div>
+
+        <div class="onboarding-card">
+          <div>
+            <div class="onboarding-card-title">
+              <span>📄 Import Private Snapshot</span>
+              <span class="pill purple">.json · Zero Tokens</span>
+            </div>
+            <p>Run <code>harnesskit snapshot</code> in any repo (or remote VM) and drop <code>.harness/hud-snapshot.json</code> here—zero tokens needed!</p>
+          </div>
+          <button id="onboardImportBtn" type="button" class="btn" style="justify-content:center">📄 Import Snapshot (.json)</button>
+        </div>
+      </div>
+
+      <div class="onboarding-tip">
+        <span>📌 <strong>Pin to Taskbar / Dock:</strong> Click the <em>Install App</em> icon in your Chrome or Edge address bar (or <strong>Install App</strong> above) to run HarnessKit HUD as an offline desktop app.</span>
+        <span class="pill ok">0 bytes telemetry · Tier-3 local files never read</span>
+      </div>
+    </section>
+
+    <!-- Data Source Control Panel -->
+    <section class="source-panel">
+      <div class="source-header">
+        <div class="mode-tabs" role="tablist" aria-label="Data Source Mode">
+          <button class="mode-btn active" data-mode="demo">Mode 3: Acme Cloud Demo Snapshot</button>
+          <button class="mode-btn" data-mode="local">Mode 1: Local .harness/ Folder</button>
+          <button class="mode-btn" data-mode="github">Mode 2: GitHub Repo Live Sync</button>
+        </div>
+        <div class="source-controls">
+          <label class="pii-toggle-label" title="Mask private repository names, personal handles, emails, and local paths in exported PNG snapshots">
+            <input id="maskPiiToggle" type="checkbox" checked />
+            Mask Private Names
+          </label>
+          <button id="exportPngBtn" class="btn small ok-btn" title="Render a 1200×630 client-side Zero-PII PNG card, download it, and copy to clipboard">📸 Export Zero-PII Shareable Snapshot (PNG)</button>
+          <label class="btn small" for="importFileInput" style="margin:0">Import Snapshot (.json)</label>
+          <input id="importFileInput" type="file" accept=".json,application/json" class="hidden" />
+          <button id="exportBtn" class="btn small">Export Snapshot (.json)</button>
+        </div>
+      </div>
+
+      <!-- Mode 3: Built-in Demo Controls -->
+      <div id="modePanel-demo" class="source-controls">
+        <span class="muted">Pre-loaded with fictional <strong>Acme Cloud Demo</strong> (<code>acme-corp/platform-monorepo</code>) Level 7 state (<code>Acme Core API v3.4.0</code>, <code>Acme Edge Gateway v2.1.0</code>, <code>Acme Policy Engine v1.8.0</code>, 5 sub-harnesses, 5 failure gates).</span>
+        <button id="resetDemoBtn" class="btn small">Reset Demo Snapshot</button>
+      </div>
+
+      <!-- Mode 1: Local Folder Picker Controls -->
+      <div id="modePanel-local" class="hidden">
+        <div class="source-controls">
+          <button id="pickFolderBtn" class="btn primary">Pick Local Repo or .harness/ Folder</button>
+          <button id="rescanLocalBtn" class="btn small" disabled>Rescan Now</button>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.8rem;color:var(--muted)">
+            <input id="localAutoRefresh" type="checkbox" disabled /> Auto-refresh every 3s
+          </label>
+          <span class="pill ok">0 bytes leave your machine</span>
+        </div>
+        <div id="localBrowserNotice" class="notice hidden">
+          Your browser does not expose the File System Access API (<code>window.showDirectoryPicker()</code>). Open HarnessKit HUD in <strong>Chrome or Edge</strong> to mount a local folder directly — or use <strong>Mode 2 (GitHub Live Sync)</strong> or <strong>Import Snapshot (.json)</strong> right now.
+        </div>
+      </div>
+
+      <!-- Mode 2: GitHub Live Sync Controls -->
+      <div id="modePanel-github" class="hidden">
+        <div class="source-controls" style="margin-bottom:8px">
+          <input id="ghRepoInput" class="input" style="width:220px" value="jsearsy/harnesskit" placeholder="owner/repo" aria-label="GitHub owner/repo" />
+          <input id="ghBranchInput" class="input" style="width:110px" value="main" placeholder="branch" aria-label="Git branch" />
+          <button class="btn small preset-btn" data-repo="jsearsy/harnesskit" data-branch="main">Preset: jsearsy/harnesskit</button>
+        </div>
+        <div class="source-controls">
+          <input id="ghTokenInput" class="input" type="password" style="width:240px" placeholder="Optional read-only PAT (private repos)" aria-label="Optional read-only GitHub PAT" />
+          <button id="saveTokenBtn" class="btn small">Save PAT Locally</button>
+          <button id="clearTokenBtn" class="btn small">Clear Token</button>
+          <button id="ghSyncBtn" class="btn primary">Sync Now</button>
+          <select id="ghIntervalSelect" aria-label="Auto-refresh interval">
+            <option value="0">Auto-Sync: Off</option>
+            <option value="15000">Auto-Sync: 15s</option>
+            <option value="30000">Auto-Sync: 30s</option>
+            <option value="60000">Auto-Sync: 60s</option>
+          </select>
+        </div>
+        <div class="muted" style="margin-top:6px;font-size:0.75rem">
+          Zero-server guarantee: requests go directly from your browser to <code>api.github.com</code>. Optional PAT is stored strictly in browser <code>localStorage</code> and never sent anywhere else.
+        </div>
+      </div>
+
+      <div class="status-line">
+        <span id="sourceStatus">Source: Built-in Acme Cloud Demo Snapshot (Zero-Egress)</span>
+        <span id="lastSynced">Updated: just now</span>
+      </div>
+    </section>
+
+    <!-- KPI Strip -->
+    <section class="kpi-grid" id="kpiGrid"></section>
+
+    <!-- 4 Main Interactive Tabs -->
+    <nav class="nav-tabs" role="tablist" aria-label="HarnessKit HUD Views">
+      <button class="tab-btn active" data-tab="flow">1. Live Request Flow</button>
+      <button class="tab-btn" data-tab="subharnesses">2. Sub-Harnesses &amp; Walls</button>
+      <button class="tab-btn" data-tab="memory">3. 3-Tier Memory Boundary</button>
+      <button class="tab-btn" data-tab="failures">4. Failure → Gate Loop</button>
+    </nav>
+
+    <!-- Tab 1: Live Request & Agent Flow (with Metaphor Switcher) -->
+    <section id="tab-flow" class="tab-pane active">
+      <div class="card">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:8px">
+          <div>
+            <h2 id="flowHeading">Interactive Execution Topology</h2>
+            <div class="muted" id="flowSubheading">Click any request trace or department below to illuminate its exact path across Operator → Coordinator → Scoped Sub-Agents → Sub-Harness Walls → 3-Tier Memory.</div>
+          </div>
+          <span class="pill purple">Tier-3 Preference · localStorage Only</span>
+        </div>
+
+        <div class="metaphor-bar" role="region" aria-label="Visual Metaphor Switcher">
+          <div class="metaphor-pills" id="metaphorPills">
+            <button class="metaphor-btn active" data-metaphor="control-room">🎛️ Control Room</button>
+            <button class="metaphor-btn" data-metaphor="living-brain">🧠 Living Brain</button>
+            <button class="metaphor-btn" data-metaphor="building">🏢 Workers in a Building</button>
+            <button class="metaphor-btn" data-metaphor="flywheel">🌀 Animated Flywheel</button>
+            <button class="metaphor-btn" data-metaphor="custom" id="customMetaphorTabBtn">✨ Custom</button>
+          </div>
+          <div class="metaphor-actions">
+            <button class="btn small" id="quickExportPngBtn" title="Export 1200×630 Zero-PII Shareable Snapshot PNG">📸 Zero-PII PNG</button>
+            <button class="btn small" id="openCustomBuilderBtn">Customize Metaphor…</button>
+            <button class="btn small ok-btn" id="copyOperatorLocalBtn" title="Copy your active metaphor config as Tier-3 JSON for .harness/operator.local.json">Copy for .harness/operator.local.json</button>
+          </div>
+        </div>
+
+        <div id="flowViewport" style="margin-top:10px"></div>
+        <div id="traceDetail" class="trace-detail"></div>
+        <h3 style="margin-top:14px">Active &amp; Recent Request Traces</h3>
+        <div id="traceList" class="trace-list"></div>
+      </div>
+    </section>
+
+    <!-- Tab 2: Sub-Harnesses & Isolation Walls -->
+    <section id="tab-subharnesses" class="tab-pane">
+      <div id="deptGrid" class="dept-grid"></div>
+    </section>
+
+    <!-- Tab 3: 3-Tier Memory Boundary -->
+    <section id="tab-memory" class="tab-pane">
+      <div class="card">
+        <h2>Strict 3-Tier Universal vs. Personal Separation</h2>
+        <div class="muted">HarnessKit enforces clean architectural boundaries so personal preferences never leak into public repos or shared snapshots. <strong>Tier 3 local files are checked for presence/gitignore status only and are never read or exported.</strong></div>
+      </div>
+      <div id="tierGrid" class="tier-grid"></div>
+    </section>
+
+    <!-- Tab 4: Failure -> Gate Loop -->
+    <section id="tab-failures" class="tab-pane">
+      <div class="card">
+        <h2>Level 7 Failure Attribution → Deterministic Gate Loop</h2>
+        <div class="muted">Every failure in <code>.harness/failure-log.jsonl</code> is attributed to its owning architecture layer and converted into a permanent deterministic guardrail.</div>
+        <div id="layerStats" class="kpi-grid" style="margin-top:12px;margin-bottom:12px"></div>
+        <div id="failureFilters" class="filter-row"></div>
+        <div id="failureList"></div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer-card">
+      <div>
+        <strong>HarnessKit HUD</strong> · Open-Source MIT Zero-Egress PWA by <strong>Hypnotic Assembly LLC</strong> ·
+        <a href="https://github.com/jsearsy/harnesskit" target="_blank" rel="noopener">GitHub: jsearsy/harnesskit</a>
+      </div>
+      <div>
+        Need <strong>multi-repo rollup &amp; SOC 2 PDF/JSON compliance export</strong>?
+        <a href="https://buy.stripe.com/eVq6oJ9lQ7rhdKB4NVdfG02" target="_blank" rel="noopener">HarnessKit Enterprise Pack ($49 One-Time) →</a>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Custom Metaphor Builder Modal (Tier 3 localStorage) -->
+  <div id="customModalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="customModalTitle">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+        <h2 id="customModalTitle" style="margin:0">✨ Custom Visual Metaphor Builder</h2>
+        <button id="closeCustomModalBtn" class="btn small">✕ Close</button>
+      </div>
+      <div class="muted" style="margin-bottom:10px">
+        Define your own mental model for how HarnessKit routes requests across sub-harnesses and 3-tier memory. Stored strictly in Tier-3 browser <code>localStorage</code> (never committed to git) and exportable for <code>.harness/operator.local.json</code>.
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
+        <span class="muted" style="align-self:center;font-size:0.75rem">1-Click Presets:</span>
+        <button type="button" class="btn small custom-preset-btn" data-preset="starship">🚀 Starship Bridge</button>
+        <button type="button" class="btn small custom-preset-btn" data-preset="orchestra">🎼 Symphony Hall</button>
+        <button type="button" class="btn small custom-preset-btn" data-preset="kitchen">👨‍🍳 Kitchen Brigade</button>
+      </div>
+
+      <div class="field" style="margin-bottom:10px">
+        <label for="cmName">Metaphor Name</label>
+        <input id="cmName" class="input" placeholder="e.g., Starship Bridge" />
+      </div>
+
+      <div style="font-size:0.78rem;font-weight:700;margin-top:8px">4 Pipeline Stage Labels</div>
+      <div class="modal-grid">
+        <div class="field">
+          <label for="cmStage1">Stage 1 (Operator)</label>
+          <input id="cmStage1" class="input" placeholder="Captain's Orders" />
+        </div>
+        <div class="field">
+          <label for="cmStage2">Stage 2 (Coordinator &amp; Stop Hook)</label>
+          <input id="cmStage2" class="input" placeholder="Bridge Helm &amp; Shields" />
+        </div>
+        <div class="field">
+          <label for="cmStage3">Stage 3 (Sub-Agents &amp; Walls)</label>
+          <input id="cmStage3" class="input" placeholder="Deck Crews &amp; Bulkheads" />
+        </div>
+        <div class="field">
+          <label for="cmStage4">Stage 4 (3-Tier Memory)</label>
+          <input id="cmStage4" class="input" placeholder="Ship's Log &amp; Vaults" />
+        </div>
+      </div>
+
+      <div style="font-size:0.78rem;font-weight:700;margin-top:14px">Department Aliases &amp; Emoji Icons</div>
+      <div id="cmDeptRows"></div>
+
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-top:16px;padding-top:12px;border-top:1px solid var(--border)">
+        <button type="button" id="cmCopyLocalBtn" class="btn small ok-btn">Copy for .harness/operator.local.json</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" id="cmResetBtn" class="btn small">Reset Default</button>
+          <button type="button" id="cmSaveBtn" class="btn primary">Save &amp; Apply Metaphor</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const ICM_LIMIT_BYTES = 2048;
+      const STORAGE_THEME = 'harnesskit_hud_theme';
+      const STORAGE_PAT = 'harnesskit_hud_gh_pat';
+      const STORAGE_METAPHOR = 'harnesskit_hud_metaphor';
+      const STORAGE_CUSTOM_METAPHOR = 'harnesskit_hud_custom_metaphor';
+      const STORAGE_FLYWHEEL_MODE = 'harnesskit_hud_flywheel_mode';
+
+      // Built-in fictional Acme Cloud Demo Snapshot (100% synthetic data; Tier 3 private contents NEVER included)
+      function createDemoSnapshot() {
+        return {
+          schemaVersion: '1.2.1',
+          exportedAt: '2026-12-27T00:30:00Z',
+          repoName: 'acme-corp/platform-monorepo (Acme Cloud Demo)',
+          sourceMode: 'demo',
+          shippedVersions: [
+            'Acme Core API v3.4.0',
+            'Acme Edge Gateway v2.1.0',
+            'Acme Policy Engine v1.8.0',
+            'Acme CLI v1.5.0',
+            'Acme Billing SDK v2.0.0',
+          ],
+          maturityLevel: 7,
+          maturityScore: 100,
+          hasStopHook: true,
+          denyRuleCount: 9,
+          nativeAgents: ['engineering', 'product', 'marketing', 'finance', 'compliance'],
+          tier3Presence: {
+            operatorLocalPresent: true,
+            operatorLocalGitignored: true,
+            note: 'Presence verified via .gitignore — contents are NEVER read or exported by HarnessKit HUD.',
+          },
+          graph: {
+            name: 'acme-delivery-graph',
+            nodes: [
+              { id: 'plan', type: 'task', dependsOn: [] },
+              { id: 'implement', type: 'task', dependsOn: ['plan'] },
+              { id: 'write_tests', type: 'task', dependsOn: ['plan'] },
+              { id: 'verify_loop', type: 'loop', dependsOn: ['implement', 'write_tests'], maxRetries: 3 },
+              { id: 'fresh_evaluator', type: 'evaluator', role: 'evaluator', freshContext: true, dependsOn: ['verify_loop'], maxRetries: 2 },
+              { id: 'release_gate', type: 'gate', dependsOn: ['fresh_evaluator'] },
+            ],
+          },
+          subharnesses: [
+            {
+              department: 'engineering',
+              displayName: 'Engineering Sub-Harness',
+              readOnlyOnCode: false,
+              hasNativeAgent: true,
+              contextBytes: 1039,
+              allowedPaths: ['src/**', 'services/**', 'test/**', 'scripts/**', 'docs/**'],
+              deniedPaths: ['.env*', '**/secrets/**', 'finance/ledger.json', '**/billing/**'],
+              approvalGates: ['production-deploy', 'schema-migration', 'external-spend'],
+              handoffTargets: ['product', 'compliance', 'marketing'],
+              memory: [
+                {
+                  timestamp: '2026-12-27T00:23:50Z',
+                  department: 'engineering',
+                  task: 'ACME-412: Ship Acme Core API v3.4.0 with deterministic OpenAPI contract checks',
+                  outcome: 'pass',
+                  metricDelta: '148/148 unit tests pass, 0 breaking schema diffs',
+                  lesson: 'Running contract snapshot diffs inside the exit-code-2 Stop hook catches accidental response field renames before PR review.',
+                  nextRule: 'Require npm test and OpenAPI schema diff pass before tagging any Acme Core API release.',
+                },
+                {
+                  timestamp: '2026-12-27T00:15:11Z',
+                  department: 'engineering',
+                  task: 'ACME-408: Harden Acme Edge Gateway v2.1.0 rate-limiter fallback',
+                  outcome: 'pass',
+                  metricDelta: 'p99 latency -24ms under synthetic burst load',
+                  lesson: 'Keeping a pure in-memory sliding-window fallback prevents transient cache outages from causing 5xx spikes.',
+                  nextRule: 'Include degraded-cache unit tests for all Edge Gateway middleware changes.',
+                },
+                {
+                  timestamp: '2026-12-27T00:07:58Z',
+                  department: 'engineering',
+                  task: 'ACME-401: Release Acme Policy Engine v1.8.0 dry-run advisory mode',
+                  outcome: 'pass',
+                  metricDelta: '0 lint warnings, 100% policy evaluator branch coverage',
+                  lesson: 'Defaulting unconfigured workspaces to dry-run advisory mode eliminates Day-1 onboarding friction while preserving strict CI tests.',
+                  nextRule: 'Verify both advisory and strict enforcement paths in policy-engine integration suites.',
+                },
+              ],
+            },
+            {
+              department: 'product',
+              displayName: 'Product Management Sub-Harness',
+              readOnlyOnCode: true,
+              hasNativeAgent: true,
+              contextBytes: 1516,
+              allowedPaths: ['docs/PRDs/**', '.harness/subharnesses/product/**'],
+              deniedPaths: ['services/**', 'src/**', 'migrations/**', '.env*', 'finance/ledger.json', '**/billing/**'],
+              approvalGates: ['pricing-change', 'new-product-greenlight', 'tier-boundary-exception'],
+              handoffTargets: ['engineering', 'compliance', 'marketing'],
+              memory: [
+                {
+                  timestamp: '2026-12-27T00:08:00Z',
+                  department: 'product',
+                  task: 'ACME-399: Publish Q1 Acme Cloud Onboarding & Self-Serve PRD',
+                  outcome: 'pass',
+                  metricDelta: '5/5 self-serve onboarding checklist defined',
+                  lesson: 'Standardizing activation checklists across CLI and web console surfaces exposes cold-start drop-offs early.',
+                  nextRule: 'Require a Cold-Start Readiness check and 3-Tier privacy review on every new PRD.',
+                },
+                {
+                  timestamp: '2026-12-26T23:55:00Z',
+                  department: 'product',
+                  task: 'ACME-390: Consolidate Acme Platform Service Catalog',
+                  outcome: 'pass',
+                  metricDelta: '5 core services documented under <2 KB routers',
+                  lesson: 'Keeping per-service spec pointers concise improves agent task routing accuracy and cache reuse.',
+                  nextRule: 'Never read or render private Tier 3 operator.local.json contents in shared dashboards.',
+                },
+              ],
+            },
+            {
+              department: 'marketing',
+              displayName: 'Marketing & GTM Sub-Harness',
+              readOnlyOnCode: true,
+              hasNativeAgent: true,
+              contextBytes: 1060,
+              allowedPaths: ['docs/**', 'marketing/**', 'reports/**', 'README.md', 'LAUNCH_CHECKLIST.md'],
+              deniedPaths: ['src/**', 'services/*/src/**', 'migrations/**', '.env*', 'finance/ledger.json', '.claude/**'],
+              approvalGates: ['paid-ad-spend', 'public-launch-post', 'external-outreach-send'],
+              handoffTargets: ['finance', 'engineering'],
+              memory: [
+                {
+                  timestamp: '2026-12-26T23:33:46Z',
+                  department: 'marketing',
+                  task: 'ACME-385: Publish Acme Cloud Developer Quickstart & Architecture Guides',
+                  outcome: 'pass',
+                  metricDelta: '+34% docs-to-sandbox activation in demo cohort',
+                  lesson: 'Interactive zero-egress architecture diagrams outperform static feature checklists for engineering evaluators.',
+                  nextRule: 'Route every public comparison claim through Compliance verification before publishing.',
+                },
+              ],
+            },
+            {
+              department: 'finance',
+              displayName: 'Finance & Capital Allocation Sub-Harness',
+              readOnlyOnCode: true,
+              hasNativeAgent: true,
+              contextBytes: 1015,
+              allowedPaths: ['finance/ledger.json', 'telemetry/**', 'reports/**', 'finance/**'],
+              deniedPaths: ['src/**', 'services/*/src/**', 'migrations/**', '.env*', '**/*token*', '**/*key*'],
+              approvalGates: ['any-dollar-spend', 'pricing-change', 'vendor-contract-review'],
+              handoffTargets: ['engineering', 'marketing'],
+              memory: [
+                {
+                  timestamp: '2026-12-26T23:33:46Z',
+                  department: 'finance',
+                  task: 'ACME-380: Monthly Cloud Unit-Economics & Sandbox Cost Audit',
+                  outcome: 'pass',
+                  metricDelta: 'Gross margin 84% · Zero unapproved infra spend',
+                  lesson: 'Reconciling cloud telemetry against budget thresholds weekly prevents idle staging clusters from eroding margins.',
+                  nextRule: 'Require founder sign-off on any new recurring vendor commitment above demo cap.',
+                },
+              ],
+            },
+            {
+              department: 'compliance',
+              displayName: 'Compliance & Independent Evaluator Sub-Harness',
+              readOnlyOnCode: true,
+              hasNativeAgent: true,
+              contextBytes: 1085,
+              allowedPaths: ['docs/**', 'audits/**', 'reports/**', 'PRIVACY.md', 'SECURITY.md', 'TERMS.md'],
+              deniedPaths: ['src/**', 'services/*/src/**', 'migrations/**', '.env*', 'finance/ledger.json'],
+              approvalGates: ['policy-release', 'security-advisory', 'external-audit-signoff'],
+              handoffTargets: ['engineering', 'finance'],
+              memory: [
+                {
+                  timestamp: '2026-12-26T23:33:46Z',
+                  department: 'compliance',
+                  task: 'ACME-376: Zero-Egress Boundary & Export Sanitization Audit',
+                  outcome: 'pass',
+                  metricDelta: '0 PII leaks across 5 demo services',
+                  lesson: 'Independent fresh-context evaluation catches stale documentation claims and unsafe CSV export patterns.',
+                  nextRule: 'Verify OWASP formula neutralization and zero-PII export rules before every release.',
+                },
+              ],
+            },
+          ],
+          failures: [
+            {
+              timestamp: '2026-12-26T23:22:30Z',
+              layer: 'harness',
+              issue: 'Polyglot monorepo verification script missed newly added service directories during CI checks',
+              fix: 'Added root npm test entrypoint delegating to a unified monorepo coverage gate and Level 7 harness audit',
+            },
+            {
+              timestamp: '2026-12-26T23:22:31Z',
+              layer: 'context',
+              issue: 'Downstream pointer bloat: root router instructed every session to preload a 24 KB handbook on turn 1',
+              fix: 'Split root instructions into an < 2 KB static router with phase-scoped docs loaded strictly on demand',
+            },
+            {
+              timestamp: '2026-12-26T23:51:32Z',
+              layer: 'tooling',
+              issue: 'Package manifest metadata exceeded registry character limit during automated release workflow',
+              fix: 'Added deterministic pre-push manifest schema validation with strict description length checks',
+            },
+            {
+              timestamp: '2026-12-26T23:55:10Z',
+              layer: 'compliance',
+              issue: 'Public demo fixture accidentally referenced staging tenant identifiers instead of synthetic placeholders',
+              fix: 'Added automated CI regex scrubber blocking real company/tenant strings in public demo assets',
+            },
+            {
+              timestamp: '2026-12-26T23:59:12Z',
+              layer: 'security',
+              issue: 'CSV export helper only escaped 4 formula prefixes instead of the full OWASP 6-prefix set',
+              fix: 'Standardized CSV sanitization on all 6 OWASP prefixes (=, +, -, @, tab, CR) with unit test coverage',
+            },
+          ],
+          traces: [
+            {
+              id: 'trace-acme-412',
+              title: 'ACME-412: Acme Core API v3.4.0 Contract Gate',
+              department: 'engineering',
+              agent: 'engineering',
+              status: 'pass',
+              wall: 'Read/Edit src/** + services/** · Denied .env* & finance/ledger.json',
+              memoryTier: 'tier2',
+              summary: 'Shipped Acme Core API v3.4.0 with 148/148 tests passing and automated OpenAPI diff verification.',
+            },
+            {
+              id: 'trace-acme-401',
+              title: 'ACME-401: Policy Engine v1.8.0 Advisory Mode',
+              department: 'engineering',
+              agent: 'engineering',
+              status: 'pass',
+              wall: 'Read/Edit services/policy-engine/** · Denied billing & .env*',
+              memoryTier: 'tier2',
+              summary: 'Released dry-run advisory defaults with 100% evaluator branch coverage and zero egress.',
+            },
+            {
+              id: 'trace-acme-376',
+              title: 'ACME-376: Zero-Egress & OWASP Export Audit',
+              department: 'compliance',
+              agent: 'compliance',
+              status: 'pass',
+              wall: 'Read-Only on Code · Allowed audits/** & docs/** · Denied src/**',
+              memoryTier: 'tier1',
+              summary: 'Verified zero-egress boundaries, 6-prefix CSV neutralization, and scrubbed public demo fixtures.',
+            },
+            {
+              id: 'trace-acme-399',
+              title: 'ACME-399: Q1 Self-Serve Onboarding PRD',
+              department: 'product',
+              agent: 'product',
+              status: 'pass',
+              wall: 'Read-only on code · Allowed docs/PRDs/** only · Denied src/** & .env*',
+              memoryTier: 'tier2',
+              summary: 'Published self-serve activation checklist with strict 3-Tier privacy boundaries.',
+            },
+            {
+              id: 'trace-acme-385',
+              title: 'ACME-385: Developer Quickstart & Sandbox Docs',
+              department: 'marketing',
+              agent: 'marketing',
+              status: 'pass',
+              wall: 'Read-only on code · Allowed docs/** & marketing/** · Denied .claude/**',
+              memoryTier: 'tier2',
+              summary: 'Published interactive architecture diagrams improving demo sandbox activation by 34%.',
+            },
+            {
+              id: 'trace-acme-380',
+              title: 'ACME-380: Cloud Unit-Economics & Margin Check',
+              department: 'finance',
+              agent: 'finance',
+              status: 'pass',
+              wall: 'Read-Only on Code · Allowed finance/ledger.json · Denied src/** & tokens',
+              memoryTier: 'tier2',
+              summary: 'Verified 84% sandbox gross margin with zero unapproved infrastructure spend.',
+            },
+          ],
+        };
+      }
+
+      // Custom Metaphor Presets & Defaults (Tier 3 localStorage ONLY)
+      const CUSTOM_PRESETS = {
+        starship: {
+          name: 'Starship Bridge',
+          stages: ['Captain’s Orders', 'Bridge Helm & Shields', 'Deck Crews & Bulkheads', 'Ship’s Log & Vaults'],
+          departments: {
+            engineering: { emoji: '⚙️', alias: 'Warp Engineering' },
+            product: { emoji: '🧭', alias: 'Astrometrics' },
+            marketing: { emoji: '📡', alias: 'Subspace Comms' },
+            finance: { emoji: '💎', alias: 'Quartermaster' },
+            compliance: { emoji: '🛡️', alias: 'Tactical Security' },
+          },
+        },
+        orchestra: {
+          name: 'Symphony Hall',
+          stages: ['Patron Request', 'Conductor’s Podium', 'Instrument Sections & Acoustics', 'Sheet Music Library'],
+          departments: {
+            engineering: { emoji: '🎻', alias: 'Strings (Builders)' },
+            product: { emoji: '🎼', alias: 'Composers' },
+            marketing: { emoji: '🎺', alias: 'Brass Fanfare' },
+            finance: { emoji: '🥁', alias: 'Percussion & Tempo' },
+            compliance: { emoji: '🎹', alias: 'Score Auditors' },
+          },
+        },
+        kitchen: {
+          name: 'Kitchen Brigade',
+          stages: ['Guest Ticket', 'Expo & Head Chef', 'Prep Stations & Allergen Walls', 'Recipe Binder & Pantry'],
+          departments: {
+            engineering: { emoji: '🔥', alias: 'Hot Line' },
+            product: { emoji: '📋', alias: 'Menu R&D' },
+            marketing: { emoji: '🛎️', alias: 'Front of House' },
+            finance: { emoji: '🧾', alias: 'Pantry & Costing' },
+            compliance: { emoji: '🧤', alias: 'Food Safety Inspector' },
+          },
+        },
+      };
+
+      function loadCustomMetaphor() {
+        try {
+          const raw = localStorage.getItem(STORAGE_CUSTOM_METAPHOR);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.name && Array.isArray(parsed.stages) && parsed.stages.length === 4) {
+              return parsed;
+            }
+          }
+        } catch {}
+        return JSON.parse(JSON.stringify(CUSTOM_PRESETS.starship));
+      }
+
+      function saveCustomMetaphor(cfg) {
+        localStorage.setItem(STORAGE_CUSTOM_METAPHOR, JSON.stringify(cfg));
+      }
+
+      // App State
+      let state = createDemoSnapshot();
+      let activeMode = 'demo';
+      let activeTab = 'flow';
+      let activeMetaphor = localStorage.getItem(STORAGE_METAPHOR) || 'control-room';
+      if (!['control-room', 'living-brain', 'building', 'flywheel', 'custom'].includes(activeMetaphor)) {
+        activeMetaphor = 'control-room';
+      }
+      let flywheelMode = localStorage.getItem(STORAGE_FLYWHEEL_MODE) || 'business';
+      if (!['business', 'repo'].includes(flywheelMode)) {
+        flywheelMode = 'business';
+      }
+      let selectedFlywheelSpokeIdx = null;
+      const DEFAULT_FW_SLIDERS = {
+        business: { launchReadiness: 48, monthlyTrials: 40, conversionLift: 100 },
+        repo: { delegationRate: 76, gateAutomation: 80, icmDiscipline: 90 },
+      };
+      let flywheelSliders = JSON.parse(JSON.stringify(DEFAULT_FW_SLIDERS));
+      let customMetaphor = loadCustomMetaphor();
+      let selectedTraceId = state.traces[0]?.id || null;
+      let activeFailureLayer = 'all';
+      let localDirHandle = null;
+      let localTimer = null;
+      let ghTimer = null;
+      let deferredInstallPrompt = null;
+
+      // Utility helpers
+      function esc(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function byteLen(str) {
+        return new TextEncoder().encode(String(str || '')).length;
+      }
+
+      function parseJsonl(text) {
+        return String(text || '')
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean)
+          .map((l) => {
+            try { return JSON.parse(l); } catch { return null; }
+          })
+          .filter(Boolean);
+      }
+
+      function deriveTracesFromSubharnesses(subharnesses) {
+        const list = [];
+        for (const s of subharnesses) {
+          const realEntries = (s.memory || []).filter((m) => m.task && m.task !== 'subharness-init');
+          const picks = realEntries.length ? realEntries.slice(-2).reverse() : (s.memory || []).slice(-1);
+          for (const m of picks) {
+            list.push({
+              id: `trace-${s.department}-${m.timestamp || Math.random()}`,
+              title: m.task,
+              department: s.department,
+              agent: m.agentId || s.department,
+              status: m.outcome || 'pass',
+              wall: `${s.readOnlyOnCode ? 'Read-Only on Code' : 'Code Write Scoped'} · Allowed: ${(s.allowedPaths || []).slice(0, 2).join(', ') || 'scoped'} · Denied: .env*`,
+              memoryTier: s.department === 'compliance' ? 'tier1' : 'tier2',
+              summary: m.lesson || m.metricDelta || 'Outcome logged to department memory.jsonl.',
+            });
+          }
+        }
+        return list.slice(0, 8);
+      }
+
+      function setStatus(msg) {
+        document.getElementById('sourceStatus').textContent = msg;
+        document.getElementById('lastSynced').textContent = `Updated: ${new Date().toLocaleTimeString()}`;
+      }
+
+      // Theme handling
+      function applyTheme(pref) {
+        const root = document.documentElement;
+        if (pref === 'dark' || pref === 'light') {
+          root.setAttribute('data-theme', pref);
+        } else {
+          root.removeAttribute('data-theme');
+        }
+        const label = pref === 'dark' ? 'Dark' : pref === 'light' ? 'Light' : 'Auto';
+        document.getElementById('themeBtn').textContent = `Theme: ${label}`;
+      }
+
+      function initTheme() {
+        const saved = localStorage.getItem(STORAGE_THEME) || 'auto';
+        applyTheme(saved);
+        document.getElementById('themeBtn').addEventListener('click', () => {
+          const cur = localStorage.getItem(STORAGE_THEME) || 'auto';
+          const next = cur === 'auto' ? 'dark' : cur === 'dark' ? 'light' : 'auto';
+          localStorage.setItem(STORAGE_THEME, next);
+          applyTheme(next);
+        });
+      }
+
+      // Render KPI Strip
+      function renderKpis() {
+        const depts = state.subharnesses || [];
+        const totalTasks = depts.reduce(
+          (sum, d) => sum + (d.memory || []).filter((m) => m.task !== 'subharness-init').length,
+          0
+        );
+        const nativeCount = depts.filter((d) => d.hasNativeAgent).length;
+        const maxCtx = depts.reduce((m, d) => Math.max(m, d.contextBytes || 0), 0);
+        const failures = state.failures || [];
+
+        const kpis = [
+          {
+            label: 'Harness Maturity',
+            val: `Level ${state.maturityLevel ?? 7}`,
+            hint: `${state.maturityScore ?? 100}/100 · ${state.hasStopHook ? 'Stop Hook Active' : 'No Stop Hook'}`,
+          },
+          {
+            label: 'Sub-Harnesses',
+            val: `${depts.length} Depts`,
+            hint: `${nativeCount}/${depts.length} native .claude/agents/`,
+          },
+          {
+            label: 'Delegated Outcomes',
+            val: `${totalTasks} Tasks`,
+            hint: `Non-init entries in memory.jsonl`,
+          },
+          {
+            label: 'Peak ICM Router',
+            val: `${maxCtx} B`,
+            hint: maxCtx <= ICM_LIMIT_BYTES ? `Under 2,048 B ceiling` : `Exceeds 2,048 B ceiling`,
+          },
+          {
+            label: 'Failure → Gates',
+            val: `${failures.length} Rules`,
+            hint: `Hardened from failure-log.jsonl`,
+          },
+          {
+            label: 'Tier-3 Hygiene',
+            val: state.tier3Presence?.operatorLocalPresent
+              ? state.tier3Presence.operatorLocalGitignored ? 'Gitignored' : 'LEAK WARN'
+              : 'Clean',
+            hint: 'Private config never read',
+          },
+        ];
+
+        document.getElementById('kpiGrid').innerHTML = kpis
+          .map(
+            (k) => `<div class="kpi"><div class="label">${esc(k.label)}</div><div class="val">${esc(k.val)}</div><div class="hint">${esc(k.hint)}</div></div>`
+          )
+          .join('');
+      }
+
+      // Select first trace matching a department when user clicks a lobe/room/node
+      function selectDepartmentTrace(dept) {
+        const traces = state.traces && state.traces.length ? state.traces : deriveTracesFromSubharnesses(state.subharnesses || []);
+        const match = traces.find((t) => t.department === dept);
+        if (match) {
+          selectedTraceId = match.id;
+          renderFlow();
+        } else {
+          const d = (state.subharnesses || []).find((s) => s.department === dept);
+          if (d) {
+            const synthetic = {
+              id: `trace-select-${dept}`,
+              title: `${d.displayName || dept} — Standby Sub-Harness`,
+              department: dept,
+              agent: dept,
+              status: 'pass',
+              wall: `${d.readOnlyOnCode ? 'Read-Only on Code' : 'Scoped Code Write'} · Denied: ${(d.deniedPaths || ['.env*']).slice(0, 3).join(', ')}`,
+              memoryTier: dept === 'compliance' ? 'tier1' : 'tier2',
+              summary: (d.memory && d.memory.length) ? d.memory[d.memory.length - 1].lesson || d.memory[d.memory.length - 1].task : 'Sub-harness configured and standing by.',
+            };
+            state.traces = [...traces.filter((t) => !t.id.startsWith('trace-select-')), synthetic];
+            selectedTraceId = synthetic.id;
+            renderFlow();
+          }
+        }
+      }
+
+      function buildOperatorLocalJson() {
+        return JSON.stringify(
+          {
+            hud: {
+              visualMetaphor: activeMetaphor,
+              flywheelMode: flywheelMode,
+              customMetaphor: customMetaphor,
+              tier: 3,
+              note: 'Personal operator HUD preference — keep .harness/operator.local.json gitignored.',
+            },
+          },
+          null,
+          2
+        );
+      }
+
+      async function copyOperatorLocalSnippet(triggerBtn) {
+        const snippet = buildOperatorLocalJson();
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(snippet);
+          } else {
+            const ta = document.createElement('textarea');
+            ta.value = snippet;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+          }
+          const orig = triggerBtn.textContent;
+          triggerBtn.textContent = 'Copied Tier-3 JSON ✓';
+          setStatus('Copied metaphor config for .harness/operator.local.json (Tier 3 local only — keep gitignored).');
+          setTimeout(() => { triggerBtn.textContent = orig; }, 2000);
+        } catch {
+          setStatus('Copy blocked by browser — JSON logged to console.');
+        }
+      }
+
+      // Metaphor 1: Control Room (4-stage pipeline across 5 columns)
+      function renderControlRoom(depts, activeTrace) {
+        const list = depts.length ? depts : [{ department: 'engineering', displayName: 'Engineering', readOnlyOnCode: false, deniedPaths: ['.env*'] }];
+        const agentNodes = list
+          .map((d) => {
+            const lit = activeTrace && activeTrace.department === d.department;
+            return `<div class="flow-node ${activeTrace ? (lit ? 'lit' : 'dim') : ''}" data-dept-pick="${esc(d.department)}" style="cursor:pointer">
+              <div class="node-title">.claude/agents/${esc(d.department)}.md</div>
+              <div class="node-sub">${d.readOnlyOnCode ? 'Read-Only on Code' : 'Scoped Code Write'}</div>
+            </div>`;
+          })
+          .join('');
+
+        const wallNodes = list
+          .map((d) => {
+            const lit = activeTrace && activeTrace.department === d.department;
+            return `<div class="flow-node ${activeTrace ? (lit ? 'lit' : 'dim') : ''}" data-dept-pick="${esc(d.department)}" style="cursor:pointer">
+              <div class="node-title">${esc(d.department)} Walls</div>
+              <div class="node-sub">Denied: ${esc((d.deniedPaths || ['.env*']).slice(0, 2).join(', '))}</div>
+            </div>`;
+          })
+          .join('');
+
+        const t1Lit = activeTrace && activeTrace.memoryTier === 'tier1';
+        const t2Lit = activeTrace && activeTrace.memoryTier === 'tier2';
+
+        return `<div class="flow-wrap">
+          <div class="flow-col">
+            <div class="flow-col-title">1. Operator</div>
+            <div class="flow-node ${activeTrace ? 'lit' : ''}">
+              <div class="node-title">Human Operator</div>
+              <div class="node-sub">Approves gates &amp; reviews verdicts</div>
+            </div>
+            <div class="flow-node ${activeTrace ? 'dim' : ''}">
+              <div class="node-title">Local Preferences</div>
+              <div class="node-sub">Tier 3 gitignored only</div>
+            </div>
+          </div>
+          <div class="flow-col">
+            <div class="flow-col-title">2. Coordinator</div>
+            <div class="flow-node ${activeTrace ? 'lit' : ''}">
+              <div class="node-title">Coordinator Router</div>
+              <div class="node-sub">coordinator-contract.md (&lt; 1 KB)</div>
+            </div>
+            <div class="flow-node ${activeTrace ? 'lit' : ''}">
+              <div class="node-title">Stop Hook Gate</div>
+              <div class="node-sub">verify-loop.mjs (exit-code 2)</div>
+            </div>
+          </div>
+          <div class="flow-col">
+            <div class="flow-col-title">3. Scoped Sub-Agents</div>
+            ${agentNodes}
+          </div>
+          <div class="flow-col">
+            <div class="flow-col-title">4. Sub-Harness Walls</div>
+            ${wallNodes}
+          </div>
+          <div class="flow-col">
+            <div class="flow-col-title">5. 3-Tier Memory</div>
+            <div class="flow-node ${activeTrace ? (t1Lit ? 'lit' : 'dim') : ''}">
+              <div class="node-title">Tier 1: Universal</div>
+              <div class="node-sub">Public HarnessKit defaults</div>
+            </div>
+            <div class="flow-node ${activeTrace ? (t2Lit ? 'lit' : 'dim') : ''}">
+              <div class="node-title">Tier 2: Repo Git</div>
+              <div class="node-sub">memory.jsonl &amp; failure-log.jsonl</div>
+            </div>
+            <div class="flow-node ${activeTrace ? 'dim' : ''}">
+              <div class="node-title">Tier 3: Private Local</div>
+              <div class="node-sub">Never read or exported</div>
+            </div>
+          </div>
+        </div>`;
+      }
+
+      // Metaphor 2: Living Brain (Interactive Inline SVG Neural Pathways)
+      function renderLivingBrain(depts, activeTrace) {
+        const list = (depts.length ? depts : [{ department: 'engineering', displayName: 'Engineering', readOnlyOnCode: false, memory: [] }]).slice(0, 6);
+        const lobeCoords = [
+          { x: 430, y: 78, cortex: 'Motor Cortex' },
+          { x: 565, y: 122, cortex: 'Parietal Lobe' },
+          { x: 430, y: 186, cortex: 'Temporal Lobe' },
+          { x: 565, y: 240, cortex: 'Insular Cortex' },
+          { x: 430, y: 304, cortex: 'Occipital Audit' },
+          { x: 565, y: 342, cortex: 'Cerebellar Lobe' },
+        ];
+        const t1Lit = activeTrace && activeTrace.memoryTier === 'tier1';
+        const t2Lit = activeTrace && activeTrace.memoryTier === 'tier2';
+        const memTargets = {
+          tier1: { x: 790, y: 105 },
+          tier2: { x: 790, y: 215 },
+          tier3: { x: 790, y: 325 },
+        };
+
+        const wires = [];
+        const lobeEls = [];
+
+        list.forEach((d, idx) => {
+          const pos = lobeCoords[idx] || { x: 480, y: 70 + idx * 55, cortex: 'Cortical Lobe' };
+          const isLit = activeTrace && activeTrace.department === d.department;
+          const memY = t1Lit ? memTargets.tier1.y : memTargets.tier2.y;
+          const wireClass = isLit ? (t1Lit ? 'brain-wire lit-t1' : 'brain-wire lit') : 'brain-wire';
+
+          // Prefrontal (245, 205) -> Lobe
+          wires.push(`<path class="${wireClass}" d="M 255 205 C 315 205, 325 ${pos.y}, ${pos.x - 72} ${pos.y}" />`);
+          // Lobe -> Memory Structure
+          wires.push(`<path class="${wireClass}" d="M ${pos.x + 72} ${pos.y} C 685 ${pos.y}, 695 ${isLit ? memY : 215}, 742 ${isLit ? memY : 215}" />`);
+
+          const memCount = (d.memory || []).length;
+          lobeEls.push(`
+            <g class="brain-node ${activeTrace ? (isLit ? 'lit' : 'dim') : ''}" data-dept-pick="${esc(d.department)}">
+              <rect x="${pos.x - 72}" y="${pos.y - 30}" width="144" height="60" rx="16" fill="var(--card)" stroke="var(--border-strong)" stroke-width="1.5" />
+              <text x="${pos.x}" y="${pos.y - 8}" text-anchor="middle" fill="var(--fg)" font-size="12" font-weight="700">${esc(d.department.toUpperCase())}</text>
+              <text x="${pos.x}" y="${pos.y + 8}" text-anchor="middle" fill="var(--muted)" font-size="10">${esc(pos.cortex)}</text>
+              <text x="${pos.x}" y="${pos.y + 22}" text-anchor="middle" fill="${isLit ? 'var(--ok)' : 'var(--accent)'}" font-size="9.5" font-weight="600">${d.readOnlyOnCode ? 'Read-Only' : 'Code Write'} · ${memCount} mem</text>
+            </g>
+          `);
+        });
+
+        return `<div class="brain-stage">
+          <svg class="brain-svg" viewBox="0 0 960 405" role="img" aria-label="Living Brain Neural Topology">
+            <defs>
+              <linearGradient id="brainShellGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.16" />
+                <stop offset="100%" stop-color="var(--purple)" stop-opacity="0.08" />
+              </linearGradient>
+            </defs>
+
+            <!-- Stylized Cerebral Silhouette -->
+            <path d="M 130 220 C 115 110, 210 34, 370 30 C 510 26, 650 56, 695 148 C 725 210, 695 322, 600 364 C 480 398, 250 385, 165 318 C 138 296, 134 256, 130 220 Z"
+              fill="url(#brainShellGrad)" stroke="var(--border-strong)" stroke-width="1.5" stroke-dasharray="6 4" />
+            <text x="498" y="22" text-anchor="middle" fill="var(--muted)" font-size="10.5" font-weight="700" letter-spacing="1.2">NEURAL SUB-HARNESS CORTEX (CLICK ANY LOBE)</text>
+
+            <!-- Sensory Input -> Prefrontal -->
+            <path class="brain-wire ${activeTrace ? 'lit' : ''}" d="M 105 205 L 145 205" />
+
+            <!-- Dynamic Neural Axons -->
+            ${wires.join('')}
+
+            <!-- Sensory Input: Operator -->
+            <g class="brain-node ${activeTrace ? 'lit' : ''}">
+              <rect x="14" y="168" width="92" height="74" rx="14" fill="var(--card)" stroke="var(--border-strong)" stroke-width="1.5" />
+              <text x="60" y="196" text-anchor="middle" fill="var(--fg)" font-size="11.5" font-weight="700">Operator</text>
+              <text x="60" y="213" text-anchor="middle" fill="var(--muted)" font-size="9.5">Sensory Input</text>
+              <text x="60" y="228" text-anchor="middle" fill="var(--accent)" font-size="9">Task Intent</text>
+            </g>
+
+            <!-- Prefrontal Cortex: Coordinator -->
+            <g class="brain-node ${activeTrace ? 'lit' : ''}">
+              <rect x="145" y="152" width="112" height="106" rx="18" fill="var(--card)" stroke="var(--accent)" stroke-width="2" />
+              <text x="201" y="180" text-anchor="middle" fill="var(--accent)" font-size="10" font-weight="700">PREFRONTAL</text>
+              <text x="201" y="198" text-anchor="middle" fill="var(--fg)" font-size="12" font-weight="700">Coordinator</text>
+              <text x="201" y="216" text-anchor="middle" fill="var(--muted)" font-size="9.5">Executive Router</text>
+              <text x="201" y="236" text-anchor="middle" fill="var(--ok)" font-size="9.5" font-weight="600">Stop Hook Gate ✓</text>
+            </g>
+
+            <!-- 5 Department Lobes -->
+            ${lobeEls.join('')}
+
+            <!-- Memory Structures (Right Column) -->
+            <text x="844" y="42" text-anchor="middle" fill="var(--muted)" font-size="10.5" font-weight="700" letter-spacing="1">3-TIER MEMORY</text>
+
+            <g class="brain-node ${activeTrace ? (t1Lit ? 'lit' : 'dim') : ''}">
+              <rect x="742" y="64" width="204" height="78" rx="14" fill="var(--card)" stroke="var(--cyan)" stroke-width="1.6" />
+              <text x="844" y="90" text-anchor="middle" fill="var(--cyan)" font-size="10" font-weight="700">LONG-TERM CORTEX (TIER 1)</text>
+              <text x="844" y="109" text-anchor="middle" fill="var(--fg)" font-size="11.5" font-weight="700">Universal Defaults</text>
+              <text x="844" y="126" text-anchor="middle" fill="var(--muted)" font-size="9.5">Public rules &amp; templates</text>
+            </g>
+
+            <g class="brain-node ${activeTrace ? (t2Lit ? 'lit' : 'dim') : ''}">
+              <rect x="742" y="176" width="204" height="78" rx="14" fill="var(--card)" stroke="var(--ok)" stroke-width="1.6" />
+              <text x="844" y="202" text-anchor="middle" fill="var(--ok)" font-size="10" font-weight="700">HIPPOCAMPUS (TIER 2 GIT)</text>
+              <text x="844" y="221" text-anchor="middle" fill="var(--fg)" font-size="11.5" font-weight="700">Working Repo Memory</text>
+              <text x="844" y="238" text-anchor="middle" fill="var(--muted)" font-size="9.5">memory.jsonl &amp; failure-log</text>
+            </g>
+
+            <g class="brain-node ${activeTrace ? 'dim' : ''}">
+              <rect x="742" y="288" width="204" height="78" rx="14" fill="var(--card)" stroke="var(--purple)" stroke-width="1.6" stroke-dasharray="4 3" />
+              <text x="844" y="314" text-anchor="middle" fill="var(--purple)" font-size="10" font-weight="700">PRIVATE VAULT (TIER 3)</text>
+              <text x="844" y="333" text-anchor="middle" fill="var(--fg)" font-size="11.5" font-weight="700">🔒 Operator Local</text>
+              <text x="844" y="350" text-anchor="middle" fill="var(--muted)" font-size="9.5">Gitignored · Never read</text>
+            </g>
+          </svg>
+        </div>`;
+      }
+
+      // Metaphor 3: Workers in a Building (Architectural HQ Floorplan)
+      function renderBuilding(depts, activeTrace) {
+        const list = depts.length ? depts : [{ department: 'engineering', displayName: 'Engineering', readOnlyOnCode: false, deniedPaths: ['.env*'], contextBytes: 1024, memory: [] }];
+        const t1Lit = activeTrace && activeTrace.memoryTier === 'tier1';
+        const t2Lit = activeTrace && activeTrace.memoryTier === 'tier2';
+
+        const roomCards = list
+          .map((d) => {
+            const lit = activeTrace && activeTrace.department === d.department;
+            const ctxPct = Math.min(100, Math.round(((d.contextBytes || 0) / ICM_LIMIT_BYTES) * 100));
+            return `<div class="hq-room ${activeTrace ? (lit ? 'lit' : 'dim') : ''}" data-dept-pick="${esc(d.department)}">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:4px">
+                <strong style="font-size:0.84rem"><span class="desk-lamp" title="${lit ? 'Desk Light ON (Active Request)' : 'Desk Light Standby'}"></span>${esc(d.department.toUpperCase())} Office</strong>
+                <span class="pill ${d.readOnlyOnCode ? 'cyan' : 'accent'}" style="font-size:0.66rem;padding:2px 7px">${d.readOnlyOnCode ? 'Glass Read-Only' : 'Workbench'}</span>
+              </div>
+              <div class="muted" style="font-size:0.72rem;margin-top:4px">${esc(d.displayName || d.department)} · ICM ${ctxPct}%</div>
+              <div class="badge-wall">🔒 Badge Wall: ${esc((d.deniedPaths || ['.env*']).slice(0, 2).join(', '))}</div>
+            </div>`;
+          })
+          .join('');
+
+        return `<div class="hq-floorplan">
+          <div class="hq-floor">
+            <div class="hq-floor-label">
+              <span>FLOOR 1 · LOBBY &amp; CENTRAL DISPATCH DESK</span>
+              <span class="pill ok">Security Turnstile: verify-loop.mjs Active</span>
+            </div>
+            <div class="hq-entry-row">
+              <div class="flow-node ${activeTrace ? 'lit' : ''}">
+                <div class="node-title">🚪 Building Lobby (Operator)</div>
+                <div class="node-sub">Delivers task brief &amp; approves gated badges</div>
+              </div>
+              <div style="text-align:center;font-weight:700;color:var(--accent)">━━▶</div>
+              <div class="flow-node ${activeTrace ? 'lit' : ''}">
+                <div class="node-title">🛎️ Central Dispatch Desk (Coordinator)</div>
+                <div class="node-sub">Routes brief to glass-walled department office · Checks Stop-Hook exit-code 2 before sign-off</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="hq-floor">
+            <div class="hq-floor-label">
+              <span>FLOOR 2 · GLASS-WALLED DEPARTMENT OFFICES (CLICK ANY ROOM)</span>
+              <span class="muted">Live Desk Lamps + Badge-Gated Deny Walls</span>
+            </div>
+            <div class="hq-rooms">${roomCards}</div>
+          </div>
+
+          <div class="hq-floor">
+            <div class="hq-floor-label">
+              <span>BASEMENT · REINFORCED FILING VAULT (3-TIER MEMORY CABINETS)</span>
+              <span class="pill purple">Tier-3 Safe Sealed</span>
+            </div>
+            <div class="hq-vault-row">
+              <div class="hq-cabinet ${activeTrace ? (t1Lit ? 'lit' : 'dim') : ''}">
+                <strong>🗄️ Cabinet 1 · Universal Blueprints</strong>
+                <div class="muted" style="margin-top:3px">Tier 1 public standards, deny templates &amp; agent blueprints</div>
+              </div>
+              <div class="hq-cabinet ${activeTrace ? (t2Lit ? 'lit' : 'dim') : ''}">
+                <strong>🗃️ Cabinet 2 · Company Git Archive</strong>
+                <div class="muted" style="margin-top:3px">Tier 2 versioned <code>memory.jsonl</code> &amp; <code>failure-log.jsonl</code></div>
+              </div>
+              <div class="hq-cabinet locked">
+                <strong>🔐 Cabinet 3 · Personal Locker (Tier 3)</strong>
+                <div class="muted" style="margin-top:3px"><code>operator.local.json</code> — gitignored, HUD never opens lock</div>
+              </div>
+            </div>
+          </div>
+        </div>`;
+      }
+
+      // Metaphor 4: User-Defined Custom Metaphor
+      function renderCustomMetaphor(depts, activeTrace) {
+        const list = depts.length ? depts : [{ department: 'engineering', displayName: 'Engineering', readOnlyOnCode: false, deniedPaths: ['.env*'] }];
+        const stages = customMetaphor.stages || ['Operator', 'Coordinator', 'Sub-Agents & Walls', '3-Tier Memory'];
+        const deptMap = customMetaphor.departments || {};
+        const t1Lit = activeTrace && activeTrace.memoryTier === 'tier1';
+        const t2Lit = activeTrace && activeTrace.memoryTier === 'tier2';
+
+        const crewNodes = list
+          .map((d) => {
+            const lit = activeTrace && activeTrace.department === d.department;
+            const meta = deptMap[d.department] || { emoji: '🧩', alias: d.displayName || d.department };
+            return `<div class="flow-node ${activeTrace ? (lit ? 'lit' : 'dim') : ''}" data-dept-pick="${esc(d.department)}" style="cursor:pointer">
+              <div class="node-title">${esc(meta.emoji || '🧩')} ${esc(meta.alias || d.department)}</div>
+              <div class="node-sub">${esc(d.department)} · Denied: ${esc((d.deniedPaths || ['.env*']).slice(0, 2).join(', '))}</div>
+            </div>`;
+          })
+          .join('');
+
+        return `<div class="flow-wrap" style="grid-template-columns:repeat(4, minmax(190px, 1fr))">
+          <div class="flow-col">
+            <div class="flow-col-title">1. ${esc(stages[0])}</div>
+            <div class="flow-node ${activeTrace ? 'lit' : ''}">
+              <div class="node-title">Active Request</div>
+              <div class="node-sub">${esc(activeTrace ? activeTrace.title : 'Standing by')}</div>
+            </div>
+          </div>
+          <div class="flow-col">
+            <div class="flow-col-title">2. ${esc(stages[1])}</div>
+            <div class="flow-node ${activeTrace ? 'lit' : ''}">
+              <div class="node-title">Coordinator &amp; Verification Gate</div>
+              <div class="node-sub">Routes task + enforces Stop Hook</div>
+            </div>
+          </div>
+          <div class="flow-col">
+            <div class="flow-col-title">3. ${esc(stages[2])}</div>
+            ${crewNodes}
+          </div>
+          <div class="flow-col">
+            <div class="flow-col-title">4. ${esc(stages[3])}</div>
+            <div class="flow-node ${activeTrace ? (t1Lit ? 'lit' : 'dim') : ''}">
+              <div class="node-title">Tier 1 · Universal</div>
+              <div class="node-sub">Public shared rules</div>
+            </div>
+            <div class="flow-node ${activeTrace ? (t2Lit ? 'lit' : 'dim') : ''}">
+              <div class="node-title">Tier 2 · Repo Git</div>
+              <div class="node-sub">memory.jsonl &amp; failure-log</div>
+            </div>
+            <div class="flow-node ${activeTrace ? 'dim' : ''}">
+              <div class="node-title">🔒 Tier 3 · Personal Local</div>
+              <div class="node-sub">Never read or exported</div>
+            </div>
+          </div>
+        </div>`;
+      }
+
+      // Metaphor 5: Animated Dual-Mode Flywheel (Business GTM + Repo Harness)
+      function clampNum(n, min, max) {
+        return Math.max(min, Math.min(max, n));
+      }
+
+      function formatUsdCompact(n) {
+        if (n >= 1000000) return `$${(n / 1000000).toFixed(2)}M`;
+        if (n >= 1000) return `$${Math.round(n / 1000)}K`;
+        return `$${Math.round(n)}`;
+      }
+
+      function computeFlywheelModel(mode, snap, sliders) {
+        const depts = snap.subharnesses || [];
+        const failures = snap.failures || [];
+        const nativeCount = depts.filter((d) => d.hasNativeAgent).length;
+        const maxCtx = depts.reduce((m, d) => Math.max(m, d.contextBytes || 0), 0);
+        const totalRealTasks = depts.reduce(
+          (sum, d) => sum + (d.memory || []).filter((m) => m.task !== 'subharness-init').length,
+          0
+        );
+        const executedDepts = depts.filter(
+          (d) => (d.memory || []).some((m) => m.task !== 'subharness-init')
+        ).length;
+
+        let spokes = [];
+        let slidersMeta = [];
+        let simulatedAnnualValue = 0;
+        let hoursSavedPerMonth = 0;
+
+        if (mode === 'business') {
+          const s = sliders.business;
+          const launchDelta = s.launchReadiness - DEFAULT_FW_SLIDERS.business.launchReadiness;
+          const trialRatio = s.monthlyTrials / 100; // 0.05..2.0
+          const convMult = s.conversionLift / 100; // 0.5..2.5
+
+          spokes = [
+            {
+              id: 'product-surface',
+              shortLabel: 'Product',
+              title: '1. Acme Cloud Platform Surface',
+              dept: 'engineering',
+              score: clampNum(Math.round(92 + (snap.maturityLevel === 7 ? 5 : 0)), 30, 100),
+              summary: 'Acme Core API v3.4.0, Edge Gateway v2.1.0, Policy Engine v1.8.0, and CLI v1.5.0 verified under deterministic gates.',
+              prescribedFix: 'Keep all service test suites and OpenAPI contract diffs passing before every release tag.',
+              gateCmd: 'npm test && npm run verify:contracts',
+            },
+            {
+              id: 'trust-zero-egress',
+              shortLabel: 'Trust Moat',
+              title: '2. Zero-Egress Security & Compliance',
+              dept: 'compliance',
+              score: clampNum(Math.round(90 + (snap.hasStopHook ? 5 : -10)), 30, 100),
+              summary: 'Client-side zero-egress architecture, OWASP export hygiene, and public Trust Center streamline security reviews.',
+              prescribedFix: 'Publish signed SBOMs and zero-egress verification badges alongside release notes.',
+              gateCmd: 'harnesskit audit . --strict',
+            },
+            {
+              id: 'release-readiness',
+              shortLabel: 'Launch Gate',
+              title: '3. Commercial Launch & Partner Review',
+              dept: 'finance',
+              score: clampNum(Math.round(s.launchReadiness), 10, 100),
+              summary: 'Demo showcase bottleneck: billing webhooks, partner listing review, and regional tax settings gate self-serve launch.',
+              prescribedFix: 'Complete partner listing verification and run automated checkout smoke tests in staging.',
+              gateCmd: 'npm run verify:billing-sandbox',
+            },
+            {
+              id: 'marketplace-dir',
+              shortLabel: 'Directories',
+              title: '4. Ecosystem & Directory Distribution',
+              dept: 'product',
+              score: clampNum(Math.round(70 + launchDelta * 0.42), 20, 100),
+              summary: 'Open-source CLI and developer marketplace listings drive organic discovery for Acme Cloud Demo workspaces.',
+              prescribedFix: 'Publish refreshed architecture diagrams and 1-click quickstart templates to ecosystem directories.',
+              gateCmd: 'npm run publish:dry-run',
+            },
+            {
+              id: 'seo-outbound',
+              shortLabel: 'Docs / SEO',
+              title: '5. Technical Docs & Community Growth',
+              dept: 'marketing',
+              score: clampNum(Math.round(46 + trialRatio * 34), 15, 100),
+              summary: 'Engineering benchmarks, interactive sandboxes, and zero-egress migration guides attract qualified developer trials.',
+              prescribedFix: 'Ship weekly benchmark guides and keep paid acquisition gated behind verified organic conversion.',
+              gateCmd: 'Gate: >=15 organic trials before paid campaigns',
+            },
+            {
+              id: 'trial-conversion',
+              shortLabel: 'Conversion',
+              title: '6. Advisory Sandbox → Paid Conversion',
+              dept: 'product',
+              score: clampNum(Math.round(44 + trialRatio * 14 + (convMult - 0.5) * 26), 15, 100),
+              summary: 'Zero-friction Day-1 advisory mode converts engineering teams smoothly into production enforcement plans.',
+              prescribedFix: 'Instrument interactive onboarding checklists and clear seat-tier upgrade prompts in the console.',
+              gateCmd: 'Target: >=18% sandbox-to-paid conversion',
+            },
+            {
+              id: 'retention-expand',
+              shortLabel: 'Expansion',
+              title: '7. Multi-Service Seat Expansion',
+              dept: 'finance',
+              score: clampNum(Math.round(74 + (convMult - 1) * 14 + Math.max(0, launchDelta) * 0.15), 25, 100),
+              summary: 'Teams adopt Acme Core API first and expand into Edge Gateway and Policy Engine while maintaining 84% gross margin.',
+              prescribedFix: 'Offer unified multi-service annual bundles with predictable per-seat pricing.',
+              gateCmd: 'Invariant: maintain >=80% demo gross margin',
+            },
+          ];
+
+          slidersMeta = [
+            {
+              key: 'launchReadiness',
+              label: 'Commercial Launch & Partner Readiness',
+              min: 15,
+              max: 100,
+              step: 1,
+              value: s.launchReadiness,
+              display: `${s.launchReadiness}%`,
+            },
+            {
+              key: 'monthlyTrials',
+              label: 'Monthly Qualified Sandbox Trials',
+              min: 10,
+              max: 180,
+              step: 5,
+              value: s.monthlyTrials,
+              display: `${s.monthlyTrials} / mo`,
+            },
+            {
+              key: 'conversionLift',
+              label: 'Paid ACV & Seat Conversion Multiplier',
+              min: 50,
+              max: 240,
+              step: 5,
+              value: s.conversionLift,
+              display: `${(s.conversionLift / 100).toFixed(2)}x`,
+            },
+          ];
+
+          // Theory-of-Constraints demo model: launch readiness throttles commercial throughput until unlocked
+          const launchGateFactor = 0.28 + 0.72 * (s.launchReadiness / 100);
+          const annualPaidCustomers = s.monthlyTrials * 12 * 0.15 * convMult * launchGateFactor;
+          const blendedAnnualAcv = 6000; // Fictional Acme Cloud Demo blended annual ACV
+          simulatedAnnualValue = Math.round(annualPaidCustomers * blendedAnnualAcv * 0.84);
+          hoursSavedPerMonth = Math.round(24 + s.monthlyTrials * 0.4 + (s.launchReadiness / 100) * 16);
+        } else {
+          const s = sliders.repo;
+          const icmBase = maxCtx === 0 ? 75 : maxCtx <= ICM_LIMIT_BYTES ? clampNum(Math.round(100 - (maxCtx / ICM_LIMIT_BYTES) * 14), 76, 98) : 40;
+          const wallBase = depts.length ? clampNum(Math.round((nativeCount / depts.length) * 65 + Math.min(35, depts.length * 7)), 25, 100) : 35;
+          const stopBase = snap.hasStopHook ? clampNum(74 + Math.min(26, (snap.denyRuleCount || 0) * 3), 50, 100) : 25;
+          const dagBase = snap.graph?.nodes?.length ? clampNum(60 + Math.min(40, snap.graph.nodes.length * 6), 40, 100) : 30;
+          const memBase = depts.length ? clampNum(Math.round((executedDepts / depts.length) * 52 + Math.min(34, totalRealTasks * 3.5)), 20, 96) : 25;
+          const failBase = clampNum(38 + Math.min(54, failures.length * 9), 20, 96);
+          const t3Base = !snap.tier3Presence?.operatorLocalPresent || snap.tier3Presence?.operatorLocalGitignored ? 98 : 20;
+
+          const dDelta = s.delegationRate - DEFAULT_FW_SLIDERS.repo.delegationRate;
+          const gDelta = s.gateAutomation - DEFAULT_FW_SLIDERS.repo.gateAutomation;
+          const iDelta = s.icmDiscipline - DEFAULT_FW_SLIDERS.repo.icmDiscipline;
+
+          spokes = [
+            {
+              id: 'icm-hygiene',
+              shortLabel: 'ICM <2KB',
+              title: '1. ICM Context Router Hygiene',
+              dept: 'product',
+              score: clampNum(Math.round(icmBase + iDelta * 0.5), 15, 100),
+              summary: `Peak sub-harness CONTEXT.md is ${maxCtx} B vs 2,048 B ceiling — keeping static prefixes cache-hot across sessions.`,
+              prescribedFix: 'Split any context file > 2 KB into an < 1.5 KB router + phase-scoped docs loaded on demand.',
+              gateCmd: 'harnesskit audit . --check icm',
+            },
+            {
+              id: 'subharness-walls',
+              shortLabel: 'Walls',
+              title: '2. Sub-Harness Isolation Walls',
+              dept: 'engineering',
+              score: clampNum(Math.round(wallBase + dDelta * 0.3), 15, 100),
+              summary: `${depts.length} department sub-harnesses (${nativeCount}/${depts.length} native .claude/agents/) with explicit allowedPaths & deniedPaths.`,
+              prescribedFix: 'Register every new department in .harness/subharnesses/index.json and generate its native agent contract.',
+              gateCmd: 'harnesskit subharness validate .',
+            },
+            {
+              id: 'stop-hook-gate',
+              shortLabel: 'Stop Hook',
+              title: '3. Exit-Code-2 Stop-Hook Gate',
+              dept: 'engineering',
+              score: clampNum(Math.round(stopBase + gDelta * 0.35), 15, 100),
+              summary: `${snap.hasStopHook ? 'Active verify-loop.mjs circuit-breaker' : 'Missing Stop hook'} paired with ${snap.denyRuleCount || 0} deterministic deny rules.`,
+              prescribedFix: 'Enforce exit-code-2 verify-loop.mjs with oscillation guard so unverified code cannot exit clean.',
+              gateCmd: 'node .harness/verify-loop.mjs',
+            },
+            {
+              id: 'dag-graph',
+              shortLabel: 'DAG Graph',
+              title: '4. Multi-Agent Execution DAG',
+              dept: 'engineering',
+              score: clampNum(Math.round(dagBase + iDelta * 0.25 + dDelta * 0.2), 15, 100),
+              summary: `${snap.graph?.nodes?.length || 0} graph nodes separating implementers, verification loops, and fresh-context evaluators.`,
+              prescribedFix: 'Route high-risk releases through fresh_evaluator with isolated context before release_gate.',
+              gateCmd: 'harnesskit graph validate .harness/graph.json',
+            },
+            {
+              id: 'memory-compounding',
+              shortLabel: 'Memory',
+              title: '5. Department Memory Compounding',
+              dept: 'product',
+              score: clampNum(Math.round(memBase + dDelta * 0.55 - 14), 15, 100),
+              summary: `${totalRealTasks} executed outcomes logged across ${executedDepts}/${depts.length || 1} departments — non-engineering departments can log more real runs to compound faster.`,
+              prescribedFix: 'Log every marketing, finance, compliance, and product task outcome via harnesskit subharness log so every dept compounds.',
+              gateCmd: 'harnesskit subharness log . --department <dept> --outcome pass',
+            },
+            {
+              id: 'failure-to-gate',
+              shortLabel: 'Fail→Gate',
+              title: '6. Failure Attribution → Gate Loop',
+              dept: 'compliance',
+              score: clampNum(Math.round(failBase + gDelta * 0.55 - 8), 15, 100),
+              summary: `${failures.length} recorded failures attributed by architecture layer and converted into permanent deterministic gates.`,
+              prescribedFix: 'Convert every repeat agent mistake into a deterministic lint/test/ShipCheck rule and append to .harness/failure-log.jsonl.',
+              gateCmd: 'harnesskit failure record . --layer tooling',
+            },
+            {
+              id: 'tier3-privacy',
+              shortLabel: 'Tier-3 Wall',
+              title: '7. Strict 3-Tier Privacy Boundary',
+              dept: 'compliance',
+              score: clampNum(t3Base, 15, 100),
+              summary: 'Tier-1 universal defaults, Tier-2 repo Git knowledge, and Tier-3 gitignored operator.local.json stay strictly separated.',
+              prescribedFix: 'Ensure .harness/operator.local.json is in .gitignore and L2_NO_PERSONAL_LEAK stays PASS.',
+              gateCmd: 'harnesskit audit . --rule L2_NO_PERSONAL_LEAK',
+            },
+          ];
+
+          slidersMeta = [
+            {
+              key: 'delegationRate',
+              label: 'Sub-Harness Delegation & Memory Logging',
+              min: 20,
+              max: 100,
+              step: 2,
+              value: s.delegationRate,
+              display: `${s.delegationRate}%`,
+            },
+            {
+              key: 'gateAutomation',
+              label: 'Failure-to-Gate Deterministic Coverage',
+              min: 25,
+              max: 100,
+              step: 2,
+              value: s.gateAutomation,
+              display: `${s.gateAutomation}%`,
+            },
+            {
+              key: 'icmDiscipline',
+              label: 'ICM Prompt-Cache & DAG Discipline',
+              min: 30,
+              max: 100,
+              step: 2,
+              value: s.icmDiscipline,
+              display: `${s.icmDiscipline}%`,
+            },
+          ];
+
+          hoursSavedPerMonth = Math.round(18 + (s.delegationRate * 0.42) + (s.gateAutomation * 0.38) + (s.icmDiscipline * 0.22));
+          // Annualized engineering + prompt-cache leverage value
+          simulatedAnnualValue = Math.round(hoursSavedPerMonth * 12 * 175 + s.icmDiscipline * 420);
+        }
+
+        // Theory of Constraints: lowest-scoring spoke is the Primary Drag Brake
+        let primaryDragIdx = 0;
+        let minScore = Infinity;
+        let sumScore = 0;
+        spokes.forEach((sp, i) => {
+          sumScore += sp.score;
+          if (sp.score < minScore) {
+            minScore = sp.score;
+            primaryDragIdx = i;
+          }
+        });
+        const avgScore = sumScore / spokes.length;
+        // System velocity is constrained by the weakest link (ToC weighted harmonic pull)
+        const velocity = clampNum(Math.round(avgScore * 0.62 + minScore * 0.38), 10, 100);
+        const spinSeconds = Number((15.5 - (velocity / 100) * 12.9).toFixed(2));
+        const grade = velocity >= 82 ? 'ACCELERATING' : velocity >= 64 ? 'CRUISING' : 'DRAG-BOUND';
+
+        return {
+          mode,
+          spokes,
+          primaryDragIdx,
+          primaryDrag: spokes[primaryDragIdx],
+          avgScore: Math.round(avgScore),
+          minScore,
+          velocity,
+          spinSeconds,
+          grade,
+          simulatedAnnualValue,
+          hoursSavedPerMonth,
+          slidersMeta,
+        };
+      }
+
+      function polarToXY(cx, cy, r, deg) {
+        const rad = ((deg - 90) * Math.PI) / 180;
+        return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+      }
+
+      function annularSectorPath(cx, cy, rIn, rOut, startDeg, endDeg) {
+        const p1 = polarToXY(cx, cy, rOut, startDeg);
+        const p2 = polarToXY(cx, cy, rOut, endDeg);
+        const p3 = polarToXY(cx, cy, rIn, endDeg);
+        const p4 = polarToXY(cx, cy, rIn, startDeg);
+        const largeArc = endDeg - startDeg > 180 ? 1 : 0;
+        return [
+          `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`,
+          `A ${rOut} ${rOut} 0 ${largeArc} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`,
+          `L ${p3.x.toFixed(2)} ${p3.y.toFixed(2)}`,
+          `A ${rIn} ${rIn} 0 ${largeArc} 0 ${p4.x.toFixed(2)} ${p4.y.toFixed(2)}`,
+          'Z',
+        ].join(' ');
+      }
+
+      function arcStrokePath(cx, cy, r, startDeg, endDeg) {
+        const p1 = polarToXY(cx, cy, r, startDeg);
+        const p2 = polarToXY(cx, cy, r, endDeg);
+        const largeArc = endDeg - startDeg > 180 ? 1 : 0;
+        return `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`;
+      }
+
+      function spokeColorVar(score, isDrag) {
+        if (isDrag && score < 72) return 'var(--err)';
+        if (score >= 82) return 'var(--ok)';
+        if (score >= 66) return 'var(--accent)';
+        if (score >= 50) return 'var(--warn)';
+        return 'var(--err)';
+      }
+
+      function buildFlywheelSvg(model, selectedIdx) {
+        const cx = 300;
+        const cy = 300;
+        const rIn = 112;
+        const rOut = 224;
+        const step = 360 / 7;
+        const gap = 3.2;
+
+        const wedges = model.spokes
+          .map((sp, i) => {
+            const startDeg = i * step + gap / 2;
+            const endDeg = (i + 1) * step - gap / 2;
+            const midDeg = (startDeg + endDeg) / 2;
+            const isDrag = i === model.primaryDragIdx;
+            const isSel = i === selectedIdx;
+            const col = spokeColorVar(sp.score, isDrag);
+            const sectorD = annularSectorPath(cx, cy, rIn, rOut, startDeg, endDeg);
+
+            // Outer score fill arc proportional to score
+            const scoreSpan = ((endDeg - startDeg) * clampNum(sp.score, 8, 100)) / 100;
+            const scoreArcD = arcStrokePath(cx, cy, rOut + 8, startDeg + 1, startDeg + scoreSpan);
+            const dragHaloD = isDrag ? arcStrokePath(cx, cy, rOut + 17, startDeg - 1, endDeg + 1) : '';
+
+            const labelPos = polarToXY(cx, cy, 174, midDeg);
+            const scorePos = polarToXY(cx, cy, 144, midDeg);
+            const badgePos = polarToXY(cx, cy, rOut + 32, midDeg);
+
+            return `<g class="fw-wedge" data-spoke-idx="${i}" tabindex="0" role="button" aria-label="${esc(sp.title)} (${sp.score}%)">
+              <path d="${sectorD}"
+                fill="${isSel ? 'var(--accent-soft)' : 'var(--card-2)'}"
+                stroke="${isDrag ? 'var(--err)' : isSel ? 'var(--ok)' : 'var(--border-strong)'}"
+                stroke-width="${isSel ? 3 : isDrag ? 2.6 : 1.4}" />
+              <path d="${scoreArcD}" fill="none" stroke="${col}" stroke-width="6" stroke-linecap="round" />
+              ${isDrag ? `<path class="fw-drag-arc" d="${dragHaloD}" fill="none" stroke="var(--err)" stroke-dasharray="8 5" stroke-linecap="round" />` : ''}
+              <text x="${labelPos.x.toFixed(1)}" y="${(labelPos.y - 3).toFixed(1)}" text-anchor="middle" fill="var(--fg)" font-size="11.5" font-weight="700">${esc(sp.shortLabel)}</text>
+              <text x="${scorePos.x.toFixed(1)}" y="${(scorePos.y + 4).toFixed(1)}" text-anchor="middle" fill="${col}" font-size="12.5" font-weight="800">${sp.score}%</text>
+              ${isDrag ? `
+                <rect x="${(badgePos.x - 30).toFixed(1)}" y="${(badgePos.y - 10).toFixed(1)}" width="60" height="19" rx="9.5" fill="var(--err)" />
+                <text x="${badgePos.x.toFixed(1)}" y="${(badgePos.y + 3).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="800">DRAG</text>
+              ` : ''}
+            </g>`;
+          })
+          .join('');
+
+        // Orbiting particles on outer (r=254) and inner (r=102) concentric rings
+        const outerParticles = Array.from({ length: 10 }, (_, idx) => {
+          const deg = idx * 36;
+          const pt = polarToXY(cx, cy, 256, deg);
+          const r = idx % 2 === 0 ? 4.4 : 2.8;
+          const color = idx % 3 === 0 ? 'var(--ok)' : idx % 3 === 1 ? 'var(--cyan)' : 'var(--accent)';
+          return `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="${r}" fill="${color}" opacity="${idx % 2 === 0 ? '0.95' : '0.68'}" />`;
+        }).join('');
+
+        const innerParticles = Array.from({ length: 6 }, (_, idx) => {
+          const deg = idx * 60 + 18;
+          const pt = polarToXY(cx, cy, 102, deg);
+          return `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="2.8" fill="var(--purple)" opacity="0.85" />`;
+        }).join('');
+
+        const hubPrimaryMetric = model.mode === 'business'
+          ? formatUsdCompact(model.simulatedAnnualValue)
+          : `${model.hoursSavedPerMonth}h/mo`;
+        const hubPrimaryLabel = model.mode === 'business' ? 'Demo Annual ARR' : 'Eng Hours Saved';
+        const gradeColor = model.grade === 'ACCELERATING' ? 'var(--ok)' : model.grade === 'CRUISING' ? 'var(--cyan)' : 'var(--warn)';
+        const innerDur = (model.spinSeconds * 1.38).toFixed(2);
+
+        return `<svg class="fw-svg" viewBox="0 0 600 600" role="img" aria-label="Animated Dual-Mode 7-Spoke Flywheel" style="--fw-duration:${model.spinSeconds}s;--fw-duration-inner:${innerDur}s">
+          <defs>
+            <radialGradient id="fwHubGrad" cx="50%" cy="45%" r="55%">
+              <stop offset="0%" stop-color="var(--card)" />
+              <stop offset="100%" stop-color="var(--code-bg)" />
+            </radialGradient>
+          </defs>
+
+          <!-- Outer Orbital Track -->
+          <circle cx="${cx}" cy="${cy}" r="256" fill="none" stroke="var(--border)" stroke-width="1.5" stroke-dasharray="5 6" />
+          <circle cx="${cx}" cy="${cy}" r="274" fill="none" stroke="var(--border)" stroke-width="1" opacity="0.45" />
+
+          <!-- Animated Outer Orbiting Particles -->
+          <g class="fw-orbit-group">
+            ${outerParticles}
+          </g>
+
+          <!-- 7 Clickable Annular Spokes -->
+          ${wedges}
+
+          <!-- Animated Inner Counter-Orbit Ring -->
+          <circle cx="${cx}" cy="${cy}" r="102" fill="none" stroke="var(--border-strong)" stroke-width="1" stroke-dasharray="3 5" opacity="0.7" />
+          <g class="fw-orbit-group reverse">
+            ${innerParticles}
+          </g>
+
+          <!-- Center Velocity Hub -->
+          <circle cx="${cx}" cy="${cy}" r="92" fill="url(#fwHubGrad)" stroke="${gradeColor}" stroke-width="3" />
+          <text x="${cx}" y="256" text-anchor="middle" fill="var(--muted)" font-size="10.5" font-weight="700" letter-spacing="1.2">VELOCITY</text>
+          <text x="${cx}" y="295" text-anchor="middle" fill="var(--fg)" font-size="38" font-weight="800">${model.velocity}</text>
+          <text x="${cx}" y="313" text-anchor="middle" fill="${gradeColor}" font-size="10.5" font-weight="800" letter-spacing="0.8">${model.grade} · ${model.spinSeconds}s/rev</text>
+          <line x1="246" y1="325" x2="354" y2="325" stroke="var(--border)" stroke-width="1" />
+          <text x="${cx}" y="346" text-anchor="middle" fill="var(--ok)" font-size="16" font-weight="800">${esc(hubPrimaryMetric)}</text>
+          <text x="${cx}" y="362" text-anchor="middle" fill="var(--muted)" font-size="9.5" font-weight="600">${esc(hubPrimaryLabel)}</text>
+        </svg>`;
+      }
+
+      function buildFlywheelImpactHtml(model) {
+        const profitLabel = model.mode === 'business' ? 'Simulated Annual ARR' : 'Annualized Harness Value';
+        const profitSub = model.mode === 'business'
+          ? `${Math.min(250, Math.round((model.simulatedAnnualValue / 500000) * 100))}% of $500K demo goal`
+          : 'Rework + token cache leverage';
+        return `
+          <div class="fw-impact-card">
+            <div class="lbl">Flywheel Velocity</div>
+            <div class="num" style="color:var(--accent)">${model.velocity} RPM</div>
+            <div class="sub">${model.spinSeconds}s orbit · Min spoke ${model.minScore}%</div>
+          </div>
+          <div class="fw-impact-card">
+            <div class="lbl">${esc(profitLabel)}</div>
+            <div class="num" style="color:var(--ok)">${esc(formatUsdCompact(model.simulatedAnnualValue))}</div>
+            <div class="sub">${esc(profitSub)}</div>
+          </div>
+          <div class="fw-impact-card">
+            <div class="lbl">Hours Saved</div>
+            <div class="num" style="color:var(--cyan)">${model.hoursSavedPerMonth} h/mo</div>
+            <div class="sub">${(model.hoursSavedPerMonth * 12).toLocaleString()} hrs / year</div>
+          </div>
+        `;
+      }
+
+      function buildFlywheelDrawerHtml(model, selectedIdx) {
+        const sp = model.spokes[selectedIdx] || model.primaryDrag;
+        const isDrag = selectedIdx === model.primaryDragIdx;
+        return `
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px">
+            <strong style="font-size:0.9rem">${esc(sp.title)}</strong>
+            <div style="display:flex;gap:5px;flex-wrap:wrap">
+              ${isDrag ? '<span class="pill err">⚠ Primary Drag Brake (ToC)</span>' : '<span class="pill accent">Spoke Inspector</span>'}
+              <span class="pill ${sp.score >= 80 ? 'ok' : sp.score >= 60 ? 'warn' : 'err'}">${sp.score}%</span>
+            </div>
+          </div>
+          <div class="muted" style="font-size:0.79rem;margin-top:5px">${esc(sp.summary)}</div>
+          <div class="fw-fix-box">
+            <strong>Prescribed Fix (${esc(sp.dept)} sub-harness):</strong>
+            <div style="margin-top:3px">${esc(sp.prescribedFix)}</div>
+            <div style="margin-top:5px"><code>${esc(sp.gateCmd)}</code></div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:9px">
+            ${!isDrag ? `<button type="button" class="btn small" id="fwJumpDragBtn">Jump to Primary Drag Brake (${esc(model.primaryDrag.shortLabel)})</button>` : ''}
+            <button type="button" class="btn small ok-btn" id="fwBoostDragBtn">Simulate Bottleneck Relief (+15%)</button>
+            <button type="button" class="btn small" id="fwSelectDeptBtn" data-dept-jump="${esc(sp.dept)}">Highlight ${esc(sp.dept)} Trace</button>
+          </div>
+        `;
+      }
+
+      function updateFlywheelLive() {
+        const model = computeFlywheelModel(flywheelMode, state, flywheelSliders);
+        if (selectedFlywheelSpokeIdx === null || selectedFlywheelSpokeIdx < 0 || selectedFlywheelSpokeIdx >= model.spokes.length) {
+          selectedFlywheelSpokeIdx = model.primaryDragIdx;
+        }
+
+        const svgWrap = document.getElementById('fwSvgWrap');
+        const impactEl = document.getElementById('fwImpactGrid');
+        const drawerEl = document.getElementById('fwDrawer');
+        if (!svgWrap || !impactEl || !drawerEl) return;
+
+        svgWrap.innerHTML = buildFlywheelSvg(model, selectedFlywheelSpokeIdx);
+        impactEl.innerHTML = buildFlywheelImpactHtml(model);
+        drawerEl.className = `fw-drawer ${selectedFlywheelSpokeIdx === model.primaryDragIdx ? 'is-drag' : ''}`;
+        drawerEl.innerHTML = buildFlywheelDrawerHtml(model, selectedFlywheelSpokeIdx);
+
+        // Update slider readout badges cleanly without re-creating input nodes
+        model.slidersMeta.forEach((sl) => {
+          const valEl = document.getElementById(`fwSliderVal-${sl.key}`);
+          if (valEl) valEl.textContent = sl.display;
+        });
+
+        // Bind spoke clicks & keyboard triggers
+        svgWrap.querySelectorAll('.fw-wedge').forEach((w) => {
+          const activate = () => {
+            selectedFlywheelSpokeIdx = Number(w.getAttribute('data-spoke-idx'));
+            updateFlywheelLive();
+          };
+          w.addEventListener('click', activate);
+          w.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter' || ev.key === ' ') {
+              ev.preventDefault();
+              activate();
+            }
+          });
+        });
+
+        const jumpBtn = document.getElementById('fwJumpDragBtn');
+        if (jumpBtn) {
+          jumpBtn.addEventListener('click', () => {
+            selectedFlywheelSpokeIdx = model.primaryDragIdx;
+            updateFlywheelLive();
+          });
+        }
+
+        const boostBtn = document.getElementById('fwBoostDragBtn');
+        if (boostBtn) {
+          boostBtn.addEventListener('click', () => {
+            if (flywheelMode === 'business') {
+              flywheelSliders.business.launchReadiness = clampNum(flywheelSliders.business.launchReadiness + 15, 15, 100);
+              flywheelSliders.business.monthlyTrials = clampNum(flywheelSliders.business.monthlyTrials + 15, 10, 180);
+            } else {
+              flywheelSliders.repo.delegationRate = clampNum(flywheelSliders.repo.delegationRate + 10, 20, 100);
+              flywheelSliders.repo.gateAutomation = clampNum(flywheelSliders.repo.gateAutomation + 10, 25, 100);
+            }
+            const m2 = computeFlywheelModel(flywheelMode, state, flywheelSliders);
+            m2.slidersMeta.forEach((sl) => {
+              const inp = document.getElementById(`fwSlider-${sl.key}`);
+              if (inp) inp.value = String(sl.value);
+            });
+            selectedFlywheelSpokeIdx = m2.primaryDragIdx;
+            updateFlywheelLive();
+          });
+        }
+
+        const deptJumpBtn = document.getElementById('fwSelectDeptBtn');
+        if (deptJumpBtn) {
+          deptJumpBtn.addEventListener('click', () => {
+            selectDepartmentTrace(deptJumpBtn.getAttribute('data-dept-jump'));
+          });
+        }
+      }
+
+      function renderFlywheelInto(vp) {
+        const model = computeFlywheelModel(flywheelMode, state, flywheelSliders);
+        if (selectedFlywheelSpokeIdx === null || selectedFlywheelSpokeIdx < 0 || selectedFlywheelSpokeIdx >= model.spokes.length) {
+          selectedFlywheelSpokeIdx = model.primaryDragIdx;
+        }
+
+        const slidersHtml = model.slidersMeta
+          .map(
+            (sl) => `<div class="fw-slider-row">
+              <div class="fw-slider-top">
+                <label for="fwSlider-${esc(sl.key)}" style="font-weight:600">${esc(sl.label)}</label>
+                <strong id="fwSliderVal-${esc(sl.key)}" style="color:var(--accent)">${esc(sl.display)}</strong>
+              </div>
+              <input id="fwSlider-${esc(sl.key)}" class="fw-slider-input" type="range" min="${sl.min}" max="${sl.max}" step="${sl.step}" value="${sl.value}" data-fw-slider="${esc(sl.key)}" />
+            </div>`
+          )
+          .join('');
+
+        vp.innerHTML = `<div class="flywheel-shell">
+          <div class="flywheel-head">
+            <div class="fw-mode-toggle" role="tablist" aria-label="Flywheel Mode">
+              <button type="button" class="fw-mode-btn ${flywheelMode === 'business' ? 'active' : ''}" data-fw-mode="business">🚀 Business GTM Flywheel</button>
+              <button type="button" class="fw-mode-btn ${flywheelMode === 'repo' ? 'active' : ''}" data-fw-mode="repo">⚙️ Repo Harness Flywheel</button>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+              <span class="pill err">Theory of Constraints · Click Any Spoke</span>
+              <button type="button" class="btn small" id="fwResetSlidersBtn">Reset What-If Sliders</button>
+            </div>
+          </div>
+
+          <div class="flywheel-grid">
+            <div class="fw-svg-card">
+              <div id="fwSvgWrap"></div>
+              <div class="muted" style="text-align:center;font-size:0.73rem;margin-top:4px">
+                Orbiting particle velocity scales live with bottleneck-constrained RPM · Red dashed halo = Primary Drag Brake
+              </div>
+            </div>
+
+            <div class="fw-right-col">
+              <div id="fwImpactGrid" class="fw-impact-grid"></div>
+              <div id="fwDrawer" class="fw-drawer"></div>
+              <div class="fw-sliders-card">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+                  <strong style="font-size:0.86rem">🎛️ Live What-If Levers (Instant Recalculation)</strong>
+                  <span class="pill cyan">${flywheelMode === 'business' ? 'GTM Model' : 'Harness Model'}</span>
+                </div>
+                ${slidersHtml}
+              </div>
+            </div>
+          </div>
+        </div>`;
+
+        vp.querySelectorAll('.fw-mode-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            flywheelMode = btn.getAttribute('data-fw-mode');
+            localStorage.setItem(STORAGE_FLYWHEEL_MODE, flywheelMode);
+            selectedFlywheelSpokeIdx = null;
+            renderFlywheelInto(vp);
+          });
+        });
+
+        vp.querySelectorAll('.fw-slider-input').forEach((inp) => {
+          inp.addEventListener('input', () => {
+            const key = inp.getAttribute('data-fw-slider');
+            flywheelSliders[flywheelMode][key] = Number(inp.value);
+            updateFlywheelLive();
+          });
+        });
+
+        const resetBtn = document.getElementById('fwResetSlidersBtn');
+        if (resetBtn) {
+          resetBtn.addEventListener('click', () => {
+            flywheelSliders[flywheelMode] = JSON.parse(JSON.stringify(DEFAULT_FW_SLIDERS[flywheelMode]));
+            selectedFlywheelSpokeIdx = null;
+            renderFlywheelInto(vp);
+          });
+        }
+
+        updateFlywheelLive();
+      }
+
+      function syncMetaphorButtons() {
+        document.querySelectorAll('#metaphorPills .metaphor-btn').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-metaphor') === activeMetaphor);
+        });
+        const customTab = document.getElementById('customMetaphorTabBtn');
+        if (customTab) {
+          customTab.textContent = `✨ ${customMetaphor.name || 'Custom'}`;
+        }
+      }
+
+      // Render Tab 1: Live Request Flow with Active Metaphor
+      function renderFlow() {
+        syncMetaphorButtons();
+        const traces = state.traces && state.traces.length ? state.traces : deriveTracesFromSubharnesses(state.subharnesses || []);
+        if (!selectedTraceId || !traces.some((t) => t.id === selectedTraceId)) {
+          selectedTraceId = traces[0]?.id || null;
+        }
+        const activeTrace = traces.find((t) => t.id === selectedTraceId) || null;
+        const depts = state.subharnesses || [];
+
+        const titles = {
+          'control-room': ['Control Room — Pipeline Execution Topology', '4-stage deterministic pipeline: Operator → Coordinator → Scoped Sub-Agents → Sub-Harness Walls → 3-Tier Memory.'],
+          'living-brain': ['Living Brain — Neural Pathway Topology', 'Prefrontal Cortex (Coordinator) illuminates glowing neural axons through active Department Lobes into Hippocampus (Tier-2 Git) or Cortex (Tier-1) memory.'],
+          'building': ['Workers in a Building — Architectural HQ Floorplan', 'Lobby → Central Dispatch Desk → 5 glass-walled offices with live desk lamps & badge-gated deny walls → Basement Filing Vault.'],
+          'flywheel': ['Animated Dual-Mode Flywheel — Theory-of-Constraints Momentum Engine', 'Switch between Business GTM Flywheel & Repo Harness Flywheel, click any of the 7 annular spokes to inspect the Primary Drag Brake, and drag 3 live What-If sliders.'],
+          'custom': [`Custom Metaphor — ${customMetaphor.name || 'My Harness Model'}`, 'Your personal visual mental model saved strictly in Tier-3 localStorage (click "Customize Metaphor…" to edit).'],
+        };
+        const [h, sub] = titles[activeMetaphor] || titles['control-room'];
+        document.getElementById('flowHeading').textContent = h;
+        document.getElementById('flowSubheading').textContent = sub;
+
+        const vp = document.getElementById('flowViewport');
+        if (activeMetaphor === 'living-brain') {
+          vp.innerHTML = renderLivingBrain(depts, activeTrace);
+        } else if (activeMetaphor === 'building') {
+          vp.innerHTML = renderBuilding(depts, activeTrace);
+        } else if (activeMetaphor === 'flywheel') {
+          renderFlywheelInto(vp);
+        } else if (activeMetaphor === 'custom') {
+          vp.innerHTML = renderCustomMetaphor(depts, activeTrace);
+        } else {
+          vp.innerHTML = renderControlRoom(depts, activeTrace);
+        }
+
+        // Bind click-to-select on interactive nodes/lobes/offices
+        vp.querySelectorAll('[data-dept-pick]').forEach((el) => {
+          el.addEventListener('click', () => {
+            selectDepartmentTrace(el.getAttribute('data-dept-pick'));
+          });
+        });
+
+        if (activeTrace) {
+          document.getElementById('traceDetail').innerHTML = `
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center">
+              <strong>Selected Trace: ${esc(activeTrace.title)}</strong>
+              <span class="pill ${activeTrace.status === 'pass' ? 'ok' : activeTrace.status === 'fail' ? 'err' : 'warn'}">${esc(activeTrace.status.toUpperCase())} · ${esc(activeTrace.department)}</span>
+            </div>
+            <div style="margin-top:6px"><strong>Enforced Wall:</strong> <code>${esc(activeTrace.wall)}</code></div>
+            <div style="margin-top:4px;color:var(--muted)">${esc(activeTrace.summary)}</div>
+          `;
+        } else {
+          document.getElementById('traceDetail').innerHTML = `<span class="muted">No request traces loaded yet. Load a repository with <code>.harness/subharnesses/*/memory.jsonl</code>.</span>`;
+        }
+
+        document.getElementById('traceList').innerHTML = traces
+          .map(
+            (t) => `<div class="trace-card ${t.id === selectedTraceId ? 'selected' : ''}" data-trace-id="${esc(t.id)}">
+              <div style="display:flex;justify-content:space-between;gap:6px;align-items:center">
+                <strong style="font-size:0.84rem">${esc(t.title)}</strong>
+                <span class="pill ${t.status === 'pass' ? 'ok' : t.status === 'fail' ? 'err' : 'warn'}">${esc(t.department)}</span>
+              </div>
+              <div class="muted" style="font-size:0.76rem;margin-top:4px">${esc(t.summary)}</div>
+            </div>`
+          )
+          .join('');
+
+        document.querySelectorAll('.trace-card').forEach((el) => {
+          el.addEventListener('click', () => {
+            selectedTraceId = el.getAttribute('data-trace-id');
+            renderFlow();
+          });
+        });
+      }
+
+      // Custom Metaphor Modal Controller
+      function openCustomBuilderModal() {
+        document.getElementById('cmName').value = customMetaphor.name || 'Starship Bridge';
+        const st = customMetaphor.stages || ['Stage 1', 'Stage 2', 'Stage 3', 'Stage 4'];
+        document.getElementById('cmStage1').value = st[0] || '';
+        document.getElementById('cmStage2').value = st[1] || '';
+        document.getElementById('cmStage3').value = st[2] || '';
+        document.getElementById('cmStage4').value = st[3] || '';
+
+        const depts = (state.subharnesses || []).map((d) => d.department);
+        const deptKeys = depts.length ? depts : ['engineering', 'product', 'marketing', 'finance', 'compliance'];
+        document.getElementById('cmDeptRows').innerHTML = deptKeys
+          .map((dept) => {
+            const cur = (customMetaphor.departments && customMetaphor.departments[dept]) || { emoji: '🧩', alias: dept };
+            return `<div class="dept-alias-row" data-cm-dept="${esc(dept)}">
+              <code style="font-size:0.76rem">${esc(dept)}</code>
+              <input class="input cm-emoji" value="${esc(cur.emoji || '🧩')}" aria-label="${esc(dept)} emoji" />
+              <input class="input cm-alias" value="${esc(cur.alias || dept)}" aria-label="${esc(dept)} alias" />
+            </div>`;
+          })
+          .join('');
+
+        document.getElementById('customModalBackdrop').classList.remove('hidden');
+      }
+
+      function readCustomBuilderForm() {
+        const departments = { ...(customMetaphor.departments || {}) };
+        document.querySelectorAll('#cmDeptRows .dept-alias-row').forEach((row) => {
+          const dept = row.getAttribute('data-cm-dept');
+          const emoji = row.querySelector('.cm-emoji').value.trim() || '🧩';
+          const alias = row.querySelector('.cm-alias').value.trim() || dept;
+          departments[dept] = { emoji, alias };
+        });
+        return {
+          name: document.getElementById('cmName').value.trim() || 'Custom Metaphor',
+          stages: [
+            document.getElementById('cmStage1').value.trim() || 'Operator',
+            document.getElementById('cmStage2').value.trim() || 'Coordinator',
+            document.getElementById('cmStage3').value.trim() || 'Departments & Walls',
+            document.getElementById('cmStage4').value.trim() || '3-Tier Memory',
+          ],
+          departments,
+        };
+      }
+
+      // Render Tab 2: Sub-Harnesses & Isolation Walls
+      function renderSubharnesses() {
+        const depts = state.subharnesses || [];
+        if (!depts.length) {
+          document.getElementById('deptGrid').innerHTML = `<div class="card"><h3>No Sub-Harnesses Found</h3><p class="muted">Run <code>harnesskit upgrade --tier org</code> or <code>harnesskit subharness init</code> in this repository to scaffold isolated department sub-harnesses.</p></div>`;
+          return;
+        }
+
+        document.getElementById('deptGrid').innerHTML = depts
+          .map((d) => {
+            const pct = Math.min(100, Math.round(((d.contextBytes || 0) / ICM_LIMIT_BYTES) * 100));
+            const barClass = (d.contextBytes || 0) > ICM_LIMIT_BYTES ? 'err' : pct > 80 ? 'warn' : '';
+            const mem = d.memory || [];
+            const realCount = mem.filter((m) => m.task !== 'subharness-init').length;
+
+            return `<article class="dept-card">
+              <div class="dept-head">
+                <div>
+                  <h3 style="margin:0">${esc(d.displayName || d.department)}</h3>
+                  <div class="muted" style="font-size:0.76rem"><code>.harness/subharnesses/${esc(d.department)}/</code></div>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end">
+                  <span class="pill ${d.readOnlyOnCode ? 'cyan' : 'accent'}">${d.readOnlyOnCode ? 'Read-Only Code' : 'Code Write'}</span>
+                  <span class="pill ${d.hasNativeAgent ? 'ok' : 'err'}">${d.hasNativeAgent ? 'Native Agent ✓' : 'Missing Agent'}</span>
+                  <span class="pill ${realCount > 0 ? 'ok' : 'warn'}">${realCount > 0 ? `${realCount} Executed` : 'Paper-Only'}</span>
+                </div>
+              </div>
+
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:0.76rem">
+                  <span class="muted">CONTEXT.md ICM Budget</span>
+                  <strong>${d.contextBytes || 0} / ${ICM_LIMIT_BYTES} B (${pct}%)</strong>
+                </div>
+                <div class="bar-track"><div class="bar-fill ${barClass}" style="width:${pct}%"></div></div>
+              </div>
+
+              <div>
+                <div class="muted" style="font-size:0.75rem">Allowed Paths</div>
+                <div class="path-chips">${(d.allowedPaths || []).map((p) => `<span class="chip allow">${esc(p)}</span>`).join('')}</div>
+              </div>
+
+              <div>
+                <div class="muted" style="font-size:0.75rem">Deterministic Deny Walls</div>
+                <div class="path-chips">${(d.deniedPaths || []).map((p) => `<span class="chip deny">✕ ${esc(p)}</span>`).join('')}</div>
+              </div>
+
+              <div>
+                <div class="muted" style="font-size:0.75rem">Human Approval Gates</div>
+                <div class="path-chips">${(d.approvalGates || []).map((g) => `<span class="chip gate">⚑ ${esc(g)}</span>`).join('')}</div>
+              </div>
+
+              <div>
+                <div class="muted" style="font-size:0.75rem;margin-bottom:5px">memory.jsonl History (${mem.length} entries)</div>
+                <div class="mem-list">
+                  ${mem
+                    .slice()
+                    .reverse()
+                    .map(
+                      (m) => `<div class="mem-item">
+                        <div style="display:flex;justify-content:space-between;gap:6px;align-items:center">
+                          <strong>${esc(m.task)}</strong>
+                          <span class="pill ${m.outcome === 'pass' ? 'ok' : m.outcome === 'fail' ? 'err' : 'warn'}">${esc(m.outcome)}</span>
+                        </div>
+                        ${m.metricDelta ? `<div style="color:var(--accent);font-size:0.74rem;margin-top:2px">${esc(m.metricDelta)}</div>` : ''}
+                        ${m.lesson ? `<div class="muted" style="font-size:0.74rem;margin-top:2px">${esc(m.lesson)}</div>` : ''}
+                      </div>`
+                    )
+                    .join('')}
+                </div>
+              </div>
+            </article>`;
+          })
+          .join('');
+      }
+
+      // Render Tab 3: 3-Tier Memory Boundary
+      function renderMemoryTiers() {
+        const t3 = state.tier3Presence || { operatorLocalPresent: false, operatorLocalGitignored: true };
+        const t3StatusPill = !t3.operatorLocalPresent
+          ? `<span class="pill ok">Not Present (Clean)</span>`
+          : t3.operatorLocalGitignored
+            ? `<span class="pill ok">Present &amp; Gitignored ✓</span>`
+            : `<span class="pill err">LEAK RISK — Not Gitignored!</span>`;
+
+        const depts = state.subharnesses || [];
+        const memTotal = depts.reduce((sum, d) => sum + (d.memory || []).length, 0);
+
+        document.getElementById('tierGrid').innerHTML = `
+          <div class="tier-card t1">
+            <span class="pill accent">Tier 1 · Universal Public Defaults</span>
+            <h3 style="margin-top:10px">Zero Company or Personal Prose</h3>
+            <p class="muted">Shipped publicly inside HarnessKit CLI, MCPB server &amp; Claude Directory plugin. Safe for any engineering organization.</p>
+            <ul class="tier-list">
+              <li><span><code>.claude/settings.json</code> deny walls</span><span class="pill ok">${state.denyRuleCount || 9} rules</span></li>
+              <li><span><code>.harness/verify-loop.mjs</code> circuit-breaker</span><span class="pill ${state.hasStopHook ? 'ok' : 'warn'}">${state.hasStopHook ? 'Active' : 'Missing'}</span></li>
+              <li><span><code>.harness/operator.local.json.example</code></span><span class="pill ok">Universal Stub</span></li>
+              <li><span><code>.claude/agents/&lt;dept&gt;.md</code> templates</span><span class="pill ok">${(state.nativeAgents || []).length} Agents</span></li>
+            </ul>
+          </div>
+
+          <div class="tier-card t2">
+            <span class="pill ok">Tier 2 · Repository Git State</span>
+            <h3 style="margin-top:10px">Versioned Institutional Knowledge</h3>
+            <p class="muted">Committed to the repository so every team member and agent session inherits verified rules and lessons.</p>
+            <ul class="tier-list">
+              <li><span><code>.harness/subharnesses/*/config.json</code></span><span class="pill ok">${depts.length} Depts</span></li>
+              <li><span><code>.harness/subharnesses/*/memory.jsonl</code></span><span class="pill ok">${memTotal} Entries</span></li>
+              <li><span><code>.harness/failure-log.jsonl</code></span><span class="pill ok">${(state.failures || []).length} Gates</span></li>
+              <li><span><code>.harness/graph.json</code> DAG</span><span class="pill ${state.graph?.nodes?.length ? 'ok' : 'warn'}">${state.graph?.nodes?.length || 0} Nodes</span></li>
+            </ul>
+          </div>
+
+          <div class="tier-card t3">
+            <span class="pill purple">Tier 3 · Personal Local (Gitignored)</span>
+            <h3 style="margin-top:10px">Strict Zero-Leak Privacy Wall</h3>
+            <p class="muted">Personal interaction cadence and local preferences live strictly outside git. HarnessKit HUD checks presence &amp; <code>.gitignore</code> status only — never reads or exports contents.</p>
+            <ul class="tier-list">
+              <li><span><code>.harness/operator.local.json</code></span>${t3StatusPill}</li>
+              <li><span>Private Content Inspection</span><span class="pill purple">Blocked by Design</span></li>
+              <li><span>JSON Export Scrubbing</span><span class="pill ok">Tier-3 Redacted ✓</span></li>
+              <li><span>Audit Rule <code>L2_NO_PERSONAL_LEAK</code></span><span class="pill ${!t3.operatorLocalPresent || t3.operatorLocalGitignored ? 'ok' : 'err'}">${!t3.operatorLocalPresent || t3.operatorLocalGitignored ? 'PASS' : 'FAIL'}</span></li>
+            </ul>
+          </div>
+        `;
+      }
+
+      // Render Tab 4: Failure -> Gate Loop
+      function renderFailures() {
+        const failures = state.failures || [];
+        const counts = {};
+        for (const f of failures) {
+          const l = String(f.layer || 'unknown').toLowerCase();
+          counts[l] = (counts[l] || 0) + 1;
+        }
+        const layers = Object.keys(counts).sort();
+
+        document.getElementById('layerStats').innerHTML = layers.length
+          ? layers
+              .map(
+                (l) => `<div class="kpi"><div class="label">${esc(l)} Layer</div><div class="val">${counts[l]}</div><div class="hint">Hardened gate(s)</div></div>`
+              )
+              .join('')
+          : `<div class="kpi"><div class="label">Failure Log</div><div class="val">0</div><div class="hint">No failures logged yet</div></div>`;
+
+        const filterButtons = ['all', ...layers]
+          .map(
+            (l) => `<button class="mode-btn ${activeFailureLayer === l ? 'active' : ''}" data-layer="${esc(l)}">${esc(l === 'all' ? `All (${failures.length})` : `${l} (${counts[l]})`)}</button>`
+          )
+          .join('');
+        document.getElementById('failureFilters').innerHTML = filterButtons;
+        document.querySelectorAll('#failureFilters button').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            activeFailureLayer = btn.getAttribute('data-layer');
+            renderFailures();
+          });
+        });
+
+        const visible = activeFailureLayer === 'all'
+          ? failures
+          : failures.filter((f) => String(f.layer || 'unknown').toLowerCase() === activeFailureLayer);
+
+        document.getElementById('failureList').innerHTML = visible.length
+          ? visible
+              .slice()
+              .reverse()
+              .map((f) => {
+                const symptom = f.issue || f.symptom || '(no symptom recorded)';
+                const fix = f.fix || f.fixArtifact || f.rootCause || '(pending fix artifact)';
+                const ts = f.timestamp ? new Date(f.timestamp).toLocaleString() : '';
+                return `<div class="fail-item">
+                  <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;align-items:center">
+                    <span class="pill purple">Layer: ${esc(f.layer || 'unknown')}</span>
+                    <span class="muted" style="font-size:0.74rem">${esc(ts)}</span>
+                  </div>
+                  <div class="fail-arrow">
+                    <div class="fail-box issue"><strong>Observed Failure</strong><div style="margin-top:3px">${esc(symptom)}</div></div>
+                    <div style="text-align:center;font-weight:700;color:var(--accent)">→ Gate →</div>
+                    <div class="fail-box fix"><strong>Deterministic Hardening Fix</strong><div style="margin-top:3px">${esc(fix)}</div></div>
+                  </div>
+                </div>`;
+              })
+              .join('')
+          : `<div class="muted">No failure attribution records match this filter.</div>`;
+      }
+
+      const STORAGE_ONBOARDING_DISMISSED = 'harnesskit_hud_onboarding_dismissed';
+      let forceShowOnboarding = false;
+
+      function syncOnboardingBanner() {
+        const banner = document.getElementById('onboardingBanner');
+        if (!banner) return;
+        const dismissed = localStorage.getItem(STORAGE_ONBOARDING_DISMISSED) === '1';
+        const show = forceShowOnboarding || (state.sourceMode === 'demo' && !dismissed);
+        banner.classList.toggle('hidden', !show);
+      }
+
+      function renderAll() {
+        syncOnboardingBanner();
+        renderKpis();
+        renderFlow();
+        renderSubharnesses();
+        renderMemoryTiers();
+        renderFailures();
+      }
+
+      // --- Mode 1: Local Folder Picker (File System Access API) ---
+      async function readFileFromDir(dirHandle, relParts) {
+        let cur = dirHandle;
+        for (let i = 0; i < relParts.length - 1; i++) {
+          try {
+            cur = await cur.getDirectoryHandle(relParts[i]);
+          } catch {
+            return null;
+          }
+        }
+        try {
+          const fh = await cur.getFileHandle(relParts[relParts.length - 1]);
+          const file = await fh.getFile();
+          return await file.text();
+        } catch {
+          return null;
+        }
+      }
+
+      async function fileExistsInDir(dirHandle, relParts) {
+        let cur = dirHandle;
+        for (let i = 0; i < relParts.length - 1; i++) {
+          try {
+            cur = await cur.getDirectoryHandle(relParts[i]);
+          } catch {
+            return false;
+          }
+        }
+        try {
+          await cur.getFileHandle(relParts[relParts.length - 1]);
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
+      async function scanLocalDirectory(rootHandle) {
+        // Support selecting either repo root OR the .harness directory itself
+        let harnessHandle = null;
+        let isHarnessDirect = rootHandle.name === '.harness';
+        if (isHarnessDirect) {
+          harnessHandle = rootHandle;
+        } else {
+          try {
+            harnessHandle = await rootHandle.getDirectoryHandle('.harness');
+          } catch {
+            harnessHandle = null;
+          }
+        }
+
+        if (!harnessHandle) {
+          throw new Error('Could not find a .harness/ folder inside the selected directory.');
+        }
+
+        // Native agents under .claude/agents/
+        const nativeAgents = [];
+        let hasStopHook = false;
+        let denyRuleCount = 0;
+        let gitignoreRaw = '';
+        if (!isHarnessDirect) {
+          const settingsRaw = await readFileFromDir(rootHandle, ['.claude', 'settings.json']);
+          if (settingsRaw) {
+            try {
+              const s = JSON.parse(settingsRaw);
+              denyRuleCount = Array.isArray(s?.permissions?.deny) ? s.permissions.deny.length : 0;
+              hasStopHook = Boolean(s?.hooks?.Stop?.length);
+            } catch {}
+          }
+          try {
+            const claudeDir = await rootHandle.getDirectoryHandle('.claude');
+            const agentsDir = await claudeDir.getDirectoryHandle('agents');
+            for await (const entry of agentsDir.values()) {
+              if (entry.kind === 'file' && entry.name.endsWith('.md')) {
+                nativeAgents.push(entry.name.replace(/\.md$/, ''));
+              }
+            }
+          } catch {}
+          gitignoreRaw = (await readFileFromDir(rootHandle, ['.gitignore'])) || '';
+        }
+
+        // Presence check ONLY for Tier 3 operator.local.json (NEVER read its contents!)
+        const operatorLocalPresent = await fileExistsInDir(harnessHandle, ['operator.local.json']);
+        const operatorLocalGitignored = /\.harness\/operator\.local\.json|operator\.local\.json|\*\.local\.json/.test(gitignoreRaw);
+
+        // Failure log & Graph
+        const failRaw = await readFileFromDir(harnessHandle, ['failure-log.jsonl']);
+        const failures = parseJsonl(failRaw);
+        const graphRaw = await readFileFromDir(harnessHandle, ['graph.json']);
+        let graph = null;
+        if (graphRaw) {
+          try { graph = JSON.parse(graphRaw); } catch {}
+        }
+
+        // Subharnesses
+        const subharnesses = [];
+        try {
+          const subDir = await harnessHandle.getDirectoryHandle('subharnesses');
+          for await (const entry of subDir.values()) {
+            if (entry.kind !== 'directory') continue;
+            const dept = entry.name;
+            const cfgRaw = await readFileFromDir(entry, ['config.json']);
+            const ctxRaw = await readFileFromDir(entry, ['CONTEXT.md']);
+            const memRaw = await readFileFromDir(entry, ['memory.jsonl']);
+            let cfg = {};
+            if (cfgRaw) {
+              try { cfg = JSON.parse(cfgRaw); } catch {}
+            }
+            subharnesses.push({
+              department: dept,
+              displayName: cfg.displayName || dept,
+              readOnlyOnCode: Boolean(cfg?.permissions?.readOnlyOnCode ?? (dept !== 'engineering')),
+              hasNativeAgent: nativeAgents.includes(dept),
+              contextBytes: ctxRaw ? byteLen(ctxRaw) : 0,
+              allowedPaths: cfg?.permissions?.allowedPaths || [],
+              deniedPaths: cfg?.permissions?.deniedPaths || [],
+              approvalGates: cfg.approvalGates || [],
+              handoffTargets: cfg.handoffTargets || [],
+              memory: parseJsonl(memRaw),
+            });
+          }
+          subharnesses.sort((a, b) => a.department.localeCompare(b.department));
+        } catch {}
+
+        const maturityLevel = failures.length || subharnesses.length ? 7 : graph ? 6 : hasStopHook ? 4 : 1;
+        state = {
+          schemaVersion: '1.2.0',
+          exportedAt: new Date().toISOString(),
+          repoName: `${rootHandle.name} (Local Folder)`,
+          sourceMode: 'local',
+          maturityLevel,
+          maturityScore: maturityLevel === 7 ? 100 : maturityLevel === 6 ? 90 : maturityLevel === 4 ? 70 : 25,
+          hasStopHook,
+          denyRuleCount,
+          nativeAgents,
+          tier3Presence: {
+            operatorLocalPresent,
+            operatorLocalGitignored: isHarnessDirect ? true : operatorLocalGitignored,
+          },
+          graph,
+          subharnesses,
+          failures,
+          traces: deriveTracesFromSubharnesses(subharnesses),
+        };
+        selectedTraceId = state.traces[0]?.id || null;
+        renderAll();
+        setStatus(`Source: Local Folder "${rootHandle.name}" (${subharnesses.length} sub-harnesses, ${failures.length} failure gates — 0 bytes egress)`);
+      }
+
+      // --- Mode 2: GitHub REST Contents API Sync ---
+      async function ghFetchJson(url, pat) {
+        const headers = { Accept: 'application/vnd.github.v3+json' };
+        if (pat) headers.Authorization = `Bearer ${pat}`;
+        const res = await fetch(url, { headers });
+        if (!res.ok) return null;
+        return await res.json();
+      }
+
+      async function ghFetchText(owner, repo, branch, filePath, pat) {
+        const url = `https://api.github.com/repos/${owner}/${repo}/contents/${filePath}?ref=${encodeURIComponent(branch)}`;
+        const data = await ghFetchJson(url, pat);
+        if (!data || !data.content) return null;
+        const bin = atob(data.content.replace(/\n/g, ''));
+        const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+        return new TextDecoder().decode(bytes);
+      }
+
+      async function syncFromGitHub() {
+        const repoStr = document.getElementById('ghRepoInput').value.trim();
+        const branch = document.getElementById('ghBranchInput').value.trim() || 'main';
+        const pat = localStorage.getItem(STORAGE_PAT) || document.getElementById('ghTokenInput').value.trim();
+        const [owner, repo] = repoStr.split('/');
+        if (!owner || !repo) {
+          setStatus('Error: Enter GitHub repo in "owner/repo" format.');
+          return;
+        }
+
+        setStatus(`Syncing ${owner}/${repo}@${branch} directly via api.github.com...`);
+        const [settingsRaw, failRaw, graphRaw, gitignoreRaw, agentsList, subList] = await Promise.all([
+          ghFetchText(owner, repo, branch, '.claude/settings.json', pat),
+          ghFetchText(owner, repo, branch, '.harness/failure-log.jsonl', pat),
+          ghFetchText(owner, repo, branch, '.harness/graph.json', pat),
+          ghFetchText(owner, repo, branch, '.gitignore', pat),
+          ghFetchJson(`https://api.github.com/repos/${owner}/${repo}/contents/.claude/agents?ref=${encodeURIComponent(branch)}`, pat),
+          ghFetchJson(`https://api.github.com/repos/${owner}/${repo}/contents/.harness/subharnesses?ref=${encodeURIComponent(branch)}`, pat),
+        ]);
+
+        let hasStopHook = false;
+        let denyRuleCount = 0;
+        if (settingsRaw) {
+          try {
+            const s = JSON.parse(settingsRaw);
+            denyRuleCount = Array.isArray(s?.permissions?.deny) ? s.permissions.deny.length : 0;
+            hasStopHook = Boolean(s?.hooks?.Stop?.length);
+          } catch {}
+        }
+
+        const nativeAgents = Array.isArray(agentsList)
+          ? agentsList.filter((i) => i.type === 'file' && i.name.endsWith('.md')).map((i) => i.name.replace(/\.md$/, ''))
+          : [];
+
+        const failures = parseJsonl(failRaw);
+        let graph = null;
+        if (graphRaw) {
+          try { graph = JSON.parse(graphRaw); } catch {}
+        }
+
+        const deptDirs = Array.isArray(subList)
+          ? subList.filter((i) => i.type === 'dir').map((i) => i.name).sort()
+          : [];
+
+        const subharnesses = await Promise.all(
+          deptDirs.map(async (dept) => {
+            const [cfgRaw, ctxRaw, memRaw] = await Promise.all([
+              ghFetchText(owner, repo, branch, `.harness/subharnesses/${dept}/config.json`, pat),
+              ghFetchText(owner, repo, branch, `.harness/subharnesses/${dept}/CONTEXT.md`, pat),
+              ghFetchText(owner, repo, branch, `.harness/subharnesses/${dept}/memory.jsonl`, pat),
+            ]);
+            let cfg = {};
+            if (cfgRaw) {
+              try { cfg = JSON.parse(cfgRaw); } catch {}
+            }
+            return {
+              department: dept,
+              displayName: cfg.displayName || dept,
+              readOnlyOnCode: Boolean(cfg?.permissions?.readOnlyOnCode ?? (dept !== 'engineering')),
+              hasNativeAgent: nativeAgents.includes(dept),
+              contextBytes: ctxRaw ? byteLen(ctxRaw) : 0,
+              allowedPaths: cfg?.permissions?.allowedPaths || [],
+              deniedPaths: cfg?.permissions?.deniedPaths || [],
+              approvalGates: cfg.approvalGates || [],
+              handoffTargets: cfg.handoffTargets || [],
+              memory: parseJsonl(memRaw),
+            };
+          })
+        );
+
+        // Check presence ONLY via directory listing (NEVER fetch operator.local.json content)
+        const harnessListing = await ghFetchJson(
+          `https://api.github.com/repos/${owner}/${repo}/contents/.harness?ref=${encodeURIComponent(branch)}`,
+          pat
+        );
+        const operatorLocalPresent = Array.isArray(harnessListing) && harnessListing.some((f) => f.name === 'operator.local.json');
+        const operatorLocalGitignored = /\.harness\/operator\.local\.json|operator\.local\.json|\*\.local\.json/.test(gitignoreRaw || '');
+
+        const maturityLevel = failures.length || subharnesses.length ? 7 : graph ? 6 : hasStopHook ? 4 : 1;
+        state = {
+          schemaVersion: '1.2.0',
+          exportedAt: new Date().toISOString(),
+          repoName: `${owner}/${repo}@${branch}`,
+          sourceMode: 'github',
+          maturityLevel,
+          maturityScore: maturityLevel === 7 ? 100 : maturityLevel === 6 ? 90 : maturityLevel === 4 ? 70 : 25,
+          hasStopHook,
+          denyRuleCount,
+          nativeAgents,
+          tier3Presence: {
+            operatorLocalPresent,
+            operatorLocalGitignored,
+          },
+          graph,
+          subharnesses,
+          failures,
+          traces: deriveTracesFromSubharnesses(subharnesses),
+        };
+        selectedTraceId = state.traces[0]?.id || null;
+        renderAll();
+        setStatus(`Source: GitHub ${owner}/${repo}@${branch} (${subharnesses.length} sub-harnesses, ${failures.length} failure gates)`);
+      }
+
+      // --- Wire up UI events ---
+      function switchMode(mode) {
+        activeMode = mode;
+        document.querySelectorAll('.mode-tabs .mode-btn').forEach((b) => {
+          b.classList.toggle('active', b.getAttribute('data-mode') === mode);
+        });
+        ['demo', 'local', 'github'].forEach((m) => {
+          document.getElementById(`modePanel-${m}`).classList.toggle('hidden', m !== mode);
+        });
+        if (mode === 'local' && typeof window.showDirectoryPicker !== 'function') {
+          document.getElementById('localBrowserNotice').classList.remove('hidden');
+          document.getElementById('pickFolderBtn').disabled = true;
+        }
+      }
+
+      function switchTab(tab) {
+        activeTab = tab;
+        document.querySelectorAll('.nav-tabs .tab-btn').forEach((b) => {
+          b.classList.toggle('active', b.getAttribute('data-tab') === tab);
+        });
+        document.querySelectorAll('.tab-pane').forEach((p) => {
+          p.classList.toggle('active', p.id === `tab-${tab}`);
+        });
+      }
+
+      // Bindings
+      document.querySelectorAll('.mode-tabs .mode-btn').forEach((b) => {
+        b.addEventListener('click', () => switchMode(b.getAttribute('data-mode')));
+      });
+      document.querySelectorAll('.nav-tabs .tab-btn').forEach((b) => {
+        b.addEventListener('click', () => switchTab(b.getAttribute('data-tab')));
+      });
+
+      // Visual Metaphor Switcher & Custom Metaphor Builder Bindings
+      document.querySelectorAll('#metaphorPills .metaphor-btn').forEach((b) => {
+        b.addEventListener('click', () => {
+          activeMetaphor = b.getAttribute('data-metaphor');
+          localStorage.setItem(STORAGE_METAPHOR, activeMetaphor);
+          renderFlow();
+        });
+      });
+
+      document.getElementById('openCustomBuilderBtn').addEventListener('click', openCustomBuilderModal);
+      document.getElementById('copyOperatorLocalBtn').addEventListener('click', (e) => {
+        copyOperatorLocalSnippet(e.currentTarget);
+      });
+      document.getElementById('closeCustomModalBtn').addEventListener('click', () => {
+        document.getElementById('customModalBackdrop').classList.add('hidden');
+      });
+      document.getElementById('customModalBackdrop').addEventListener('click', (e) => {
+        if (e.target.id === 'customModalBackdrop') {
+          document.getElementById('customModalBackdrop').classList.add('hidden');
+        }
+      });
+      document.querySelectorAll('.custom-preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const preset = CUSTOM_PRESETS[btn.getAttribute('data-preset')];
+          if (!preset) return;
+          customMetaphor = JSON.parse(JSON.stringify(preset));
+          openCustomBuilderModal();
+        });
+      });
+      document.getElementById('cmResetBtn').addEventListener('click', () => {
+        customMetaphor = JSON.parse(JSON.stringify(CUSTOM_PRESETS.starship));
+        openCustomBuilderModal();
+      });
+      document.getElementById('cmSaveBtn').addEventListener('click', () => {
+        customMetaphor = readCustomBuilderForm();
+        saveCustomMetaphor(customMetaphor);
+        activeMetaphor = 'custom';
+        localStorage.setItem(STORAGE_METAPHOR, 'custom');
+        document.getElementById('customModalBackdrop').classList.add('hidden');
+        renderFlow();
+        setStatus(`Saved custom visual metaphor "${customMetaphor.name}" to Tier-3 localStorage.`);
+      });
+      document.getElementById('cmCopyLocalBtn').addEventListener('click', (e) => {
+        customMetaphor = readCustomBuilderForm();
+        saveCustomMetaphor(customMetaphor);
+        copyOperatorLocalSnippet(e.currentTarget);
+      });
+
+      document.getElementById('resetDemoBtn').addEventListener('click', () => {
+        state = createDemoSnapshot();
+        selectedTraceId = state.traces[0]?.id || null;
+        renderAll();
+        setStatus('Source: Built-in Acme Cloud Demo Snapshot (Zero-Egress)');
+      });
+
+      // Local Folder Picker
+      document.getElementById('pickFolderBtn').addEventListener('click', async () => {
+        try {
+          localDirHandle = await window.showDirectoryPicker({ mode: 'read' });
+          document.getElementById('rescanLocalBtn').disabled = false;
+          document.getElementById('localAutoRefresh').disabled = false;
+          await scanLocalDirectory(localDirHandle);
+        } catch (err) {
+          if (err?.name !== 'AbortError') {
+            setStatus(`Local folder error: ${err?.message || err}`);
+          }
+        }
+      });
+
+      document.getElementById('rescanLocalBtn').addEventListener('click', async () => {
+        if (!localDirHandle) return;
+        try {
+          await scanLocalDirectory(localDirHandle);
+        } catch (err) {
+          setStatus(`Rescan error: ${err?.message || err}`);
+        }
+      });
+
+      document.getElementById('localAutoRefresh').addEventListener('change', (e) => {
+        if (localTimer) clearInterval(localTimer);
+        localTimer = null;
+        if (e.target.checked && localDirHandle) {
+          localTimer = setInterval(() => {
+            scanLocalDirectory(localDirHandle).catch(() => {});
+          }, 3000);
+        }
+      });
+
+      // GitHub Mode
+      const savedPat = localStorage.getItem(STORAGE_PAT);
+      if (savedPat) {
+        document.getElementById('ghTokenInput').value = savedPat;
+      }
+
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.getElementById('ghRepoInput').value = btn.getAttribute('data-repo');
+          document.getElementById('ghBranchInput').value = btn.getAttribute('data-branch');
+        });
+      });
+
+      document.getElementById('saveTokenBtn').addEventListener('click', () => {
+        const val = document.getElementById('ghTokenInput').value.trim();
+        if (val) {
+          localStorage.setItem(STORAGE_PAT, val);
+          setStatus('Read-only GitHub PAT saved strictly in browser localStorage.');
+        }
+      });
+
+      document.getElementById('clearTokenBtn').addEventListener('click', () => {
+        localStorage.removeItem(STORAGE_PAT);
+        document.getElementById('ghTokenInput').value = '';
+        setStatus('Cleared GitHub PAT from localStorage.');
+      });
+
+      document.getElementById('ghSyncBtn').addEventListener('click', () => {
+        syncFromGitHub().catch((err) => setStatus(`GitHub sync error: ${err?.message || err}`));
+      });
+
+      document.getElementById('ghIntervalSelect').addEventListener('change', (e) => {
+        if (ghTimer) clearInterval(ghTimer);
+        ghTimer = null;
+        const ms = Number(e.target.value);
+        if (ms > 0) {
+          ghTimer = setInterval(() => {
+            syncFromGitHub().catch(() => {});
+          }, ms);
+        }
+      });
+
+      // --- 1-Click Zero-PII Shareable Snapshot PNG Exporter (1200x630 offscreen canvas, 0 egress) ---
+      function maskPrivateName(raw, maskOn) {
+        const text = String(raw || 'HarnessKit Workspace');
+        if (!maskOn) return text;
+        let out = text
+          .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[redacted-email]')
+          .replace(/\b[a-zA-Z0-9_-]+\/[a-zA-Z0-9._-]+(@[a-zA-Z0-9._/-]+)?/g, 'private-org/private-repo')
+          .replace(/\(Local Folder\)/gi, '(Local Workspace · Masked)')
+          .replace(/\/Users\/[^/\s]+|\/home\/[^/\s]+|C:\\Users\\[^\\\s]+/gi, '/workspace');
+        if (state.sourceMode === 'local') {
+          return 'Local Monorepo (Private Name Masked)';
+        }
+        if (state.sourceMode === 'github') {
+          return 'GitHub Repository (Private Name Masked)';
+        }
+        return out.replace(/acme-corp/gi, 'demo-org').replace(/platform-monorepo/gi, 'demo-monorepo');
+      }
+
+      function drawRoundedRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      function canvasSpokeColor(score, isDrag) {
+        if (isDrag && score < 72) return '#f87171';
+        if (score >= 82) return '#34d399';
+        if (score >= 66) return '#5b8cff';
+        if (score >= 50) return '#fbbf24';
+        return '#f87171';
+      }
+
+      function renderZeroPiiCanvas() {
+        const maskOn = Boolean(document.getElementById('maskPiiToggle')?.checked);
+        const canvas = document.createElement('canvas');
+        canvas.width = 1200;
+        canvas.height = 630;
+        const ctx = canvas.getContext('2d');
+
+        // Background gradient
+        const bg = ctx.createLinearGradient(0, 0, 1200, 630);
+        bg.addColorStop(0, '#070c1a');
+        bg.addColorStop(0.55, '#0e1630');
+        bg.addColorStop(1, '#091024');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 1200, 630);
+
+        // Subtle radial accent glow behind flywheel
+        const glow = ctx.createRadialGradient(260, 325, 20, 260, 325, 250);
+        glow.addColorStop(0, 'rgba(91, 140, 255, 0.24)');
+        glow.addColorStop(1, 'rgba(91, 140, 255, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, 600, 630);
+
+        // Subtle blueprint grid
+        ctx.strokeStyle = 'rgba(91, 140, 255, 0.06)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx <= 1200; gx += 40) {
+          ctx.beginPath();
+          ctx.moveTo(gx, 0);
+          ctx.lineTo(gx, 630);
+          ctx.stroke();
+        }
+        for (let gy = 0; gy <= 630; gy += 40) {
+          ctx.beginPath();
+          ctx.moveTo(0, gy);
+          ctx.lineTo(1200, gy);
+          ctx.stroke();
+        }
+
+        // Outer Frame
+        drawRoundedRect(ctx, 24, 24, 1152, 582, 20);
+        ctx.fillStyle = 'rgba(17, 24, 49, 0.72)';
+        ctx.fill();
+        ctx.strokeStyle = '#293968';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Compute live model + KPIs
+        const model = computeFlywheelModel(flywheelMode, state, flywheelSliders);
+        const depts = state.subharnesses || [];
+        const nativeCount = depts.filter((d) => d.hasNativeAgent).length;
+        const maxCtx = depts.reduce((m, d) => Math.max(m, d.contextBytes || 0), 0);
+        const failures = state.failures || [];
+        const displayTitle = maskPrivateName(state.repoName || 'Acme Cloud Demo Workspace', maskOn);
+
+        // Header Row
+        ctx.fillStyle = '#5b8cff';
+        drawRoundedRect(ctx, 48, 46, 44, 44, 12);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 22px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('HK', 70, 75);
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#eaf0ff';
+        ctx.font = '800 24px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText(displayTitle.slice(0, 52), 106, 66);
+
+        ctx.fillStyle = '#98a9d2';
+        ctx.font = '500 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        const modeLabel = model.mode === 'business' ? 'Business GTM Flywheel' : 'Repo Harness Flywheel';
+        ctx.fillText(`HarnessKit HUD · ${modeLabel} · Level ${state.maturityLevel ?? 7} (${state.maturityScore ?? 100}/100)`, 106, 88);
+
+        // Header Right Badges
+        drawRoundedRect(ctx, 848, 50, 152, 34, 17);
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.16)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(52, 211, 153, 0.5)';
+        ctx.stroke();
+        ctx.fillStyle = '#34d399';
+        ctx.font = '700 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`Level ${state.maturityLevel ?? 7} · ${state.maturityScore ?? 100}/100`, 924, 72);
+
+        drawRoundedRect(ctx, 1010, 50, 142, 34, 17);
+        ctx.fillStyle = maskOn ? 'rgba(167, 139, 250, 0.18)' : 'rgba(56, 189, 248, 0.16)';
+        ctx.fill();
+        ctx.strokeStyle = maskOn ? 'rgba(167, 139, 250, 0.5)' : 'rgba(56, 189, 248, 0.5)';
+        ctx.stroke();
+        ctx.fillStyle = maskOn ? '#c4b5fd' : '#38bdf8';
+        ctx.fillText(maskOn ? 'PII Masked ✓' : 'Tier-3 Redacted', 1081, 72);
+
+        // Left Panel: 7-Spoke Flywheel Gauge
+        drawRoundedRect(ctx, 48, 110, 444, 434, 16);
+        ctx.fillStyle = '#0f162d';
+        ctx.fill();
+        ctx.strokeStyle = '#25335c';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        const cx = 270;
+        const cy = 328;
+        const rIn = 78;
+        const rOut = 158;
+        const stepRad = (Math.PI * 2) / 7;
+        const gapRad = 0.055;
+
+        // Outer orbital ring
+        ctx.beginPath();
+        ctx.setLineDash([5, 6]);
+        ctx.arc(cx, cy, 178, 0, Math.PI * 2);
+        ctx.strokeStyle = '#33467a';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Orbital dots
+        for (let d = 0; d < 10; d++) {
+          const a = (d * Math.PI * 2) / 10 - Math.PI / 2;
+          ctx.beginPath();
+          ctx.arc(cx + Math.cos(a) * 178, cy + Math.sin(a) * 178, d % 2 === 0 ? 4 : 2.5, 0, Math.PI * 2);
+          ctx.fillStyle = d % 3 === 0 ? '#34d399' : d % 3 === 1 ? '#38bdf8' : '#5b8cff';
+          ctx.fill();
+        }
+
+        // 7 Annular Spokes
+        model.spokes.forEach((sp, i) => {
+          const a0 = -Math.PI / 2 + i * stepRad + gapRad / 2;
+          const a1 = -Math.PI / 2 + (i + 1) * stepRad - gapRad / 2;
+          const aMid = (a0 + a1) / 2;
+          const isDrag = i === model.primaryDragIdx;
+          const col = canvasSpokeColor(sp.score, isDrag);
+
+          ctx.beginPath();
+          ctx.arc(cx, cy, rOut, a0, a1);
+          ctx.arc(cx, cy, rIn, a1, a0, true);
+          ctx.closePath();
+          ctx.fillStyle = isDrag ? 'rgba(248, 113, 113, 0.14)' : '#141c38';
+          ctx.fill();
+          ctx.strokeStyle = isDrag ? '#f87171' : '#33477d';
+          ctx.lineWidth = isDrag ? 2.4 : 1.2;
+          ctx.stroke();
+
+          // Outer score arc
+          const scoreEnd = a0 + ((a1 - a0) * clampNum(sp.score, 8, 100)) / 100;
+          ctx.beginPath();
+          ctx.arc(cx, cy, rOut + 7, a0 + 0.02, scoreEnd);
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 5;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+          ctx.lineCap = 'butt';
+
+          // Spoke label & score
+          const lx = cx + Math.cos(aMid) * 124;
+          const ly = cy + Math.sin(aMid) * 124;
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#eaf0ff';
+          ctx.font = '700 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+          ctx.fillText(sp.shortLabel, lx, ly - 3);
+          ctx.fillStyle = col;
+          ctx.font = '800 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+          ctx.fillText(`${sp.score}%`, lx, ly + 12);
+        });
+
+        // Center Hub
+        ctx.beginPath();
+        ctx.arc(cx, cy, 68, 0, Math.PI * 2);
+        ctx.fillStyle = '#080d1b';
+        ctx.fill();
+        ctx.strokeStyle = model.grade === 'ACCELERATING' ? '#34d399' : model.grade === 'CRUISING' ? '#38bdf8' : '#fbbf24';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#98a9d2';
+        ctx.font = '700 10px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText('VELOCITY', cx, cy - 22);
+        ctx.fillStyle = '#eaf0ff';
+        ctx.font = '800 34px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText(`${model.velocity}`, cx, cy + 12);
+        ctx.fillStyle = '#34d399';
+        ctx.font = '700 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText(`${model.grade}`, cx, cy + 30);
+
+        ctx.fillStyle = '#98a9d2';
+        ctx.font = '600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText(`7-Spoke ${modeLabel} (${model.spinSeconds}s/rev)`, cx, 530);
+
+        // Right Column: 4 KPI Cards (2x2)
+        const kpiCards = [
+          { label: 'SUB-HARNESSES', val: `${depts.length} Depts`, sub: `${nativeCount}/${depts.length} native agents`, col: '#5b8cff' },
+          { label: 'FAILURE → GATES', val: `${failures.length} Rules`, sub: 'Deterministic hardening', col: '#a78bfa' },
+          { label: 'PEAK ICM ROUTER', val: `${maxCtx} B`, sub: maxCtx <= ICM_LIMIT_BYTES ? 'Under 2,048 B ceiling' : 'Over ceiling', col: '#38bdf8' },
+          { label: model.mode === 'business' ? 'SIMULATED ARR' : 'ENG HOURS SAVED', val: model.mode === 'business' ? formatUsdCompact(model.simulatedAnnualValue) : `${model.hoursSavedPerMonth} h/mo`, sub: `${model.hoursSavedPerMonth} h/mo saved`, col: '#34d399' },
+        ];
+
+        kpiCards.forEach((k, idx) => {
+          const colIdx = idx % 2;
+          const rowIdx = Math.floor(idx / 2);
+          const x = 514 + colIdx * 324;
+          const y = 110 + rowIdx * 112;
+          drawRoundedRect(ctx, x, y, 310, 98, 14);
+          ctx.fillStyle = '#141c38';
+          ctx.fill();
+          ctx.strokeStyle = '#25335c';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#98a9d2';
+          ctx.font = '700 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+          ctx.fillText(k.label, x + 18, y + 26);
+
+          ctx.fillStyle = k.col;
+          ctx.font = '800 30px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+          ctx.fillText(k.val, x + 18, y + 62);
+
+          ctx.fillStyle = '#98a9d2';
+          ctx.font = '500 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+          ctx.fillText(k.sub, x + 18, y + 83);
+        });
+
+        // Right Column: Theory of Constraints Primary Drag Brake Callout Card
+        drawRoundedRect(ctx, 514, 336, 634, 126, 14);
+        ctx.fillStyle = '#141c38';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(248, 113, 113, 0.55)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#f87171';
+        ctx.font = '800 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText(`THEORY OF CONSTRAINTS · PRIMARY DRAG BRAKE (${model.primaryDrag.score}%)`, 532, 362);
+
+        ctx.fillStyle = '#eaf0ff';
+        ctx.font = '700 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText(model.primaryDrag.title, 532, 388);
+
+        ctx.fillStyle = '#98a9d2';
+        ctx.font = '500 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        const fixLine = `Prescribed Fix: ${model.primaryDrag.prescribedFix}`;
+        ctx.fillText(fixLine.length > 86 ? `${fixLine.slice(0, 83)}...` : fixLine, 532, 414);
+
+        ctx.fillStyle = '#34d399';
+        ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillText(`Gate: ${model.primaryDrag.gateCmd}`, 532, 442);
+
+        // Right Column: Shipped Versions Strip
+        drawRoundedRect(ctx, 514, 476, 634, 68, 14);
+        ctx.fillStyle = '#0f162d';
+        ctx.fill();
+        ctx.strokeStyle = '#25335c';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        ctx.fillStyle = '#98a9d2';
+        ctx.font = '700 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText('VERIFIED SHIPPED SURFACE', 532, 498);
+
+        const versions = Array.isArray(state.shippedVersions) && state.shippedVersions.length
+          ? state.shippedVersions
+          : ['Acme Core API v3.4.0', 'Acme Edge Gateway v2.1.0', 'Acme Policy Engine v1.8.0', 'Acme CLI v1.5.0'];
+        ctx.fillStyle = '#eaf0ff';
+        ctx.font = '600 13px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillText(versions.join(' · ').slice(0, 78), 532, 524);
+
+        // Footer Bar
+        ctx.strokeStyle = '#25335c';
+        ctx.beginPath();
+        ctx.moveTo(48, 560);
+        ctx.lineTo(1152, 560);
+        ctx.stroke();
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#34d399';
+        ctx.font = '700 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText('Measured Locally · Zero Egress · HarnessKit HUD', 48, 586);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#98a9d2';
+        ctx.font = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        const stamp = new Date().toISOString().slice(0, 10);
+        ctx.fillText(`${stamp} · 1200×630 Client-Side Canvas · ${maskOn ? 'Zero-PII Masked' : 'Tier-3 Excluded'}`, 1152, 586);
+
+        return canvas;
+      }
+
+      async function exportZeroPiiPngSnapshot(triggerBtn) {
+        const maskOn = Boolean(document.getElementById('maskPiiToggle')?.checked);
+        const canvas = renderZeroPiiCanvas();
+        const filename = `harnesskit-hud-snapshot-${new Date().toISOString().slice(0, 10)}.png`;
+
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+        if (!blob) {
+          setStatus('PNG export failed: browser canvas blob unavailable.');
+          return;
+        }
+
+        // 1. Instant PNG Download
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+
+        // 2. Clipboard Copy (image/png)
+        let copied = false;
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.write === 'function' && typeof window.ClipboardItem === 'function') {
+            await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+            copied = true;
+          }
+        } catch {
+          copied = false;
+        }
+
+        const msg = copied
+          ? `Exported 1200×630 PNG (${maskOn ? 'Private Names Masked' : 'Tier-3 Redacted'}) & copied image to clipboard (0 bytes egress).`
+          : `Downloaded 1200×630 PNG (${maskOn ? 'Private Names Masked' : 'Tier-3 Redacted'}, 0 bytes egress).`;
+        setStatus(msg);
+
+        if (triggerBtn) {
+          const orig = triggerBtn.textContent;
+          triggerBtn.textContent = copied ? 'PNG Downloaded + Copied ✓' : 'PNG Downloaded ✓';
+          setTimeout(() => { triggerBtn.textContent = orig; }, 2200);
+        }
+      }
+
+      document.getElementById('exportPngBtn').addEventListener('click', (e) => {
+        exportZeroPiiPngSnapshot(e.currentTarget);
+      });
+      document.getElementById('quickExportPngBtn').addEventListener('click', (e) => {
+        exportZeroPiiPngSnapshot(e.currentTarget);
+      });
+
+      // JSON Export / Import (strictly scrubbed — never exports Tier 3 contents)
+      document.getElementById('exportBtn').addEventListener('click', () => {
+        const safeExport = {
+          ...state,
+          exportedAt: new Date().toISOString(),
+          tier3Presence: {
+            operatorLocalPresent: Boolean(state.tier3Presence?.operatorLocalPresent),
+            operatorLocalGitignored: Boolean(state.tier3Presence?.operatorLocalGitignored),
+            note: 'Tier 3 contents scrubbed by design.',
+          },
+        };
+        const blob = new Blob([JSON.stringify(safeExport, null, 2) + '\n'], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `harnesskit-hud-snapshot-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        setStatus('Exported sanitized JSON snapshot (Tier 3 private data excluded).');
+      });
+
+      document.getElementById('importFileInput').addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const parsed = JSON.parse(await file.text());
+          if (!parsed || typeof parsed !== 'object') throw new Error('Invalid JSON object');
+          state = {
+            ...createDemoSnapshot(),
+            ...parsed,
+            sourceMode: 'import',
+            traces: Array.isArray(parsed.traces) && parsed.traces.length
+              ? parsed.traces
+              : deriveTracesFromSubharnesses(parsed.subharnesses || []),
+          };
+          selectedTraceId = state.traces[0]?.id || null;
+          renderAll();
+          setStatus(`Imported snapshot "${file.name}" (${(state.subharnesses || []).length} sub-harnesses, ${(state.failures || []).length} failure gates)`);
+        } catch (err) {
+          setStatus(`Import failed: ${err?.message || err}`);
+        } finally {
+          e.target.value = '';
+        }
+      });
+
+      // PWA Install Prompt & Service Worker registration
+      const installBtn = document.getElementById('installBtn');
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        installBtn.classList.remove('hidden');
+      });
+      installBtn.addEventListener('click', async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice.outcome === 'accepted') {
+          installBtn.classList.add('hidden');
+          setStatus('HarnessKit HUD installed! Pin it to your Windows Taskbar or macOS Dock.');
+        }
+        deferredInstallPrompt = null;
+      });
+      window.addEventListener('appinstalled', () => {
+        installBtn.classList.add('hidden');
+      });
+
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+        });
+      }
+
+      // First-Time Onboarding Banner 1-click triggers & header toggle
+      document.getElementById('openOnboardingBtn').addEventListener('click', () => {
+        forceShowOnboarding = true;
+        localStorage.removeItem(STORAGE_ONBOARDING_DISMISSED);
+        syncOnboardingBanner();
+        document.getElementById('onboardingBanner')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+
+      document.getElementById('dismissOnboardingBtn').addEventListener('click', () => {
+        forceShowOnboarding = false;
+        localStorage.setItem(STORAGE_ONBOARDING_DISMISSED, '1');
+        syncOnboardingBanner();
+      });
+
+      document.getElementById('onboardLocalBtn').addEventListener('click', () => {
+        forceShowOnboarding = false;
+        switchMode('local');
+        const pickBtn = document.getElementById('pickFolderBtn');
+        if (pickBtn && !pickBtn.disabled) {
+          pickBtn.click();
+        } else {
+          document.getElementById('modePanel-local')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      });
+
+      document.getElementById('onboardGithubBtn').addEventListener('click', () => {
+        forceShowOnboarding = false;
+        switchMode('github');
+        const repoInput = document.getElementById('ghRepoInput');
+        if (repoInput) {
+          repoInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          repoInput.focus();
+          repoInput.select();
+        }
+      });
+
+      document.getElementById('onboardImportBtn').addEventListener('click', () => {
+        forceShowOnboarding = false;
+        const fileInput = document.getElementById('importFileInput');
+        if (fileInput) fileInput.click();
+      });
+
+      // Initial boot
+      initTheme();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zero-Egress Security Architecture &amp; Vulnerability Disclosure — Hypnotic Assembly LLC</title>
+  <style>
+    :root { --bg:#0b1020; --card:#121933; --border:#243056; --fg:#e8eefc; --muted:#9fb0d8; --accent:#5b8cff; --ok:#34d399; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--fg); line-height:1.6; }
+    .wrap { max-width:920px; margin:0 auto; padding:32px 20px 64px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:24px; margin-bottom:20px; }
+    h1,h2,h3 { margin-top:0; line-height:1.25; }
+    h1 { font-size:1.85rem; }
+    h2 { font-size:1.25rem; margin-top:24px; border-bottom:1px solid var(--border); padding-bottom:6px; }
+    a { color:var(--accent); text-decoration:none; }
+    a:hover { text-decoration:underline; }
+    nav { display:flex; flex-wrap:wrap; gap:12px; margin-bottom:20px; font-size:0.9rem; }
+    .badge { display:inline-block; padding:3px 10px; border-radius:999px; font-size:0.78rem; font-weight:600; background:rgba(52,211,153,.14); color:var(--ok); border:1px solid rgba(52,211,153,.35); }
+    code { background:#080c18; padding:2px 6px; border-radius:5px; font-size:0.88em; }
+    footer { margin-top:36px; font-size:0.85rem; color:var(--muted); border-top:1px solid var(--border); padding-top:16px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav><a href="./index.html">Trust Center Home</a> · <a href="./auditproof/docs.html">AuditProof</a> · <a href="./mergeproof/docs.html">MergeProof</a> · <a href="./changeproof/docs.html">ChangeProof</a> · <a href="./auditproof/comala-alternative.html">Comala Alternative</a> · <a href="./privacy.html">Privacy</a> · <a href="./eula.html">EULA</a> · <a href="./security.html">Security</a> · <a href="./sla.html">Support &amp; SLA</a></nav>
+    <div class="card">
+      <span class="badge">Zero-Egress · Built for Runs on Atlassian</span>
+      <h1 style="margin-top:10px">Zero-Egress Security Architecture &amp; Vulnerability Disclosure</h1>
+      <p style="color:var(--muted);margin-bottom:0">How Hypnotic Assembly LLC guarantees zero external customer-data egress across Atlassian Forge and local IDE tooling.</p>
+    </div>
+    <div class="card">
+      <h2>1. Verifiable Zero-Egress Guarantee (Built for Runs on Atlassian)</h2>
+      <p><strong>AuditProof</strong>, <strong>MergeProof</strong>, and <strong>ChangeProof</strong> are 100% native Atlassian Forge Node.js 22 applications. Their production <code>manifest.yml</code> files declare <strong>zero</strong> <code>permissions.external</code> entries and <strong>zero</strong> <code>remotes</code>. All customer data stays exclusively inside the customer's Atlassian Cloud tenant via <code>@forge/kvs</code>, inheriting Atlassian Data Residency, encryption-at-rest, and access controls automatically.</p>
+
+      <h2>2. Cryptographic Evidence Integrity &amp; Export Safety</h2>
+      <p>Every AuditProof Jira AI-change attestation, Confluence policy sign-off, and ChangeProof CAB decision receipt is sealed with a canonical deterministic <code>SHA-256</code> integrity hash (with chained ledger links in ChangeProof). Auditor CSV exports across all products apply OWASP spreadsheet formula neutralization across all 6 prefixes (<code>=</code>, <code>+</code>, <code>-</code>, <code>@</code>, tab, and CR).</p>
+
+      <h2>3. GDPR Closed-Account Privacy Automation</h2>
+      <p>AuditProof, MergeProof, and ChangeProof store only opaque Atlassian <code>accountId</code> identifiers (never email addresses, display names, source code, or raw AI prompts) and run automated weekly GDPR scheduled triggers (<code>auditproof-gdpr-cleanup</code>, <code>mergeproof-gdpr-cleanup</code>, and <code>cab-gdpr-cleanup</code>) to scrub closed accounts and preserve ledger integrity.</p>
+
+      <h2>4. Vulnerability Disclosure &amp; Security Bug Fix SLA</h2>
+      <ul>
+        <li><strong>Acknowledgement:</strong> Within 1 business day via GitHub Security Advisory or <a href="mailto:security@hypnoticassembly.com"><code>security@hypnoticassembly.com</code></a>.</li>
+        <li><strong>Critical / High Fix Target:</strong> Aligned with Atlassian Marketplace Security Bug Fix Policy (within 14 days for critical, 30 days for high).</li>
+      </ul>
+    </div>
+    <footer>&copy; 2026–2027 Hypnotic Assembly LLC (Pennsylvania) · Zero-Egress AI Engineering Governance &amp; Compliance · Support: <a href="mailto:support@hypnoticassembly.com">support@hypnoticassembly.com</a> · Security: <a href="mailto:security@hypnoticassembly.com">security@hypnoticassembly.com</a></footer>
+  </div>
+</body>
+</html>

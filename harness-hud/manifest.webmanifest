@@ -1,0 +1,26 @@
+{
+  "name": "HarnessKit HUD",
+  "short_name": "Harness HUD",
+  "description": "Zero-Egress Desktop PWA HUD for HarnessKit Agent Harnesses, Sub-Harness Isolation Walls, 3-Tier Memory Boundaries & Failure-to-Gate Loops.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#0b1020",
+  "background_color": "#0b1020",
+  "categories": ["developer", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
