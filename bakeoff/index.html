@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none';" />
+  <title>Spatial Engine Bake-Off — Contender 1 vs Contender 2</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #070b14;
+      color: #f1f5f9;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif;
+      padding: max(16px, env(safe-area-inset-top)) 14px max(28px, env(safe-area-inset-bottom));
+      line-height: 1.45;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+    h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+    .sub { color: #94a3b8; font-size: 13px; margin-top: 4px; }
+    .card {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
+      background: rgba(16, 185, 129, 0.14); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+    .badge.blue { background: rgba(56, 189, 248, 0.14); color: #38bdf8; border-color: rgba(56, 189, 248, 0.35); }
+    .btn {
+      display: inline-block; text-decoration: none; text-align: center;
+      font-size: 13px; font-weight: 600; padding: 10px 16px; border-radius: 10px;
+      background: #10b981; color: #052e16;
+    }
+    .btn.blue { background: #38bdf8; color: #082f49; }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 720px) { .grid { grid-template-columns: 1.55fr 1fr; } }
+    figure { background: #04070d; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; overflow: hidden; }
+    img { display: block; width: 100%; height: auto; }
+    figcaption { font-size: 12px; color: #94a3b8; padding: 8px 10px; border-top: 1px solid rgba(255,255,255,0.08); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Spatial Engine Bake-Off (Live + Screenshots)</h1>
+      <p class="sub">100% synthetic demo — tap either live button below to test directly in Safari on your phone.</p>
+    </header>
+
+    <section class="card">
+      <div class="row">
+        <div>
+          <span class="badge">CONTENDER 2 · RECOMMENDED</span>
+          <h2 style="font-size:17px;margin-top:6px;">2.5D Isometric Micropixel Canvas (67 KB · 60fps iPhone)</h2>
+          <p class="sub">Hand-crafted 1px dark ink outlines, crisp room interiors, animated pixel engineers/AGVs/monorails, zero blur, built-in timeline scrubber.</p>
+        </div>
+        <a class="btn" href="./contender2.html">Open Contender 2 Live &rarr;</a>
+      </div>
+      <div class="grid">
+        <figure>
+          <img src="./contender2_desktop.png" alt="Contender 2 Desktop Render" />
+          <figcaption>Desktop (1280&times;720) — Real Canvas Render</figcaption>
+        </figure>
+        <figure>
+          <img src="./contender2_mobile.png" alt="Contender 2 Mobile Render" />
+          <figcaption>iPhone Portrait (390&times;844) — Real Canvas Render</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="row">
+        <div>
+          <span class="badge blue">CONTENDER 1 · FULL 3D ORBIT</span>
+          <h2 style="font-size:17px;margin-top:6px;">Three.js 3D Voxel + RenderPixelatedPass (618 KB)</h2>
+          <p class="sub">Full 360&deg; 3D orbit &amp; zoom, volumetric HDR bloom, glowing segmented 9-silo vault &amp; voxel waterfalls (interiors can be brightened).</p>
+        </div>
+        <a class="btn blue" href="./contender1.html">Open Contender 1 Live &rarr;</a>
+      </div>
+      <div class="grid">
+        <figure>
+          <img src="./contender1_desktop.png" alt="Contender 1 Desktop Render" />
+          <figcaption>Desktop (1280&times;720) — Real WebGL Render</figcaption>
+        </figure>
+        <figure>
+          <img src="./contender1_mobile.png" alt="Contender 1 Mobile Render" />
+          <figcaption>iPhone Portrait (390&times;844) — Real WebGL Render</figcaption>
+        </figure>
+      </div>
+    </section>
+  </div>
+</body>
+</html>

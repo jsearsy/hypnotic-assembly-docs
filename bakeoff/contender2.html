@@ -1,0 +1,1561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>CONTENDER 2 · 2.5D Isometric Micropixel Canvas</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #0B111A;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    color: #E2E8F0;
+    user-select: none; -webkit-user-select: none; touch-action: none;
+  }
+  #stage {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #0C131D;
+  }
+  #iso {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    display: block;
+    cursor: grab;
+  }
+  #iso.dragging { cursor: grabbing; }
+  #hud {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; display: block;
+  }
+  .top-badge {
+    position: fixed;
+    top: max(10px, env(safe-area-inset-top));
+    left: max(10px, env(safe-area-inset-left));
+    z-index: 20;
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 5px 10px;
+    background: rgba(11, 17, 26, 0.88);
+    border: 1px solid #26354B;
+    border-radius: 5px;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+    color: #E2E8F0;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.55);
+    pointer-events: auto;
+    white-space: nowrap;
+  }
+  .top-badge .dot {
+    width: 7px; height: 7px; border-radius: 1px;
+    background: #10B981;
+    box-shadow: 0 0 6px #10B981;
+    flex-shrink: 0;
+  }
+  .top-badge .fps {
+    color: #64748B; font-weight: 600; font-size: 10px;
+    border-left: 1px solid #243247; padding-left: 7px; margin-left: 1px;
+  }
+  @media (max-width: 520px) {
+    .top-badge { font-size: 9.5px; padding: 4px 8px; gap: 5px; }
+    .top-badge .fps { display: none; }
+  }
+  .scrubber-dock {
+    position: fixed;
+    left: 50%;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    z-index: 20;
+    width: min(560px, calc(100vw - 20px));
+    display: flex; align-items: center; gap: 10px;
+    padding: 7px 12px;
+    background: rgba(11, 17, 26, 0.90);
+    border: 1px solid #26354B;
+    border-radius: 7px;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.65);
+  }
+  .btn-icon {
+    width: 24px; height: 24px; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: #16202F; border: 1px solid #2D3F59; border-radius: 4px;
+    color: #A7F3D0; font-size: 11px; cursor: pointer;
+    font-family: inherit; font-weight: 700;
+  }
+  .btn-icon:hover { background: #1E2C40; border-color: #10B981; }
+  .track-wrap {
+    position: relative; flex: 1; height: 22px;
+    display: flex; align-items: center; cursor: pointer;
+  }
+  .track-ticks {
+    position: absolute; inset: 0;
+    display: flex; justify-content: space-between; align-items: center;
+    pointer-events: none; padding: 0 2px;
+  }
+  .track-ticks span {
+    width: 1px; height: 6px; background: #2D3F59;
+  }
+  .track-ticks span.major { height: 11px; background: #475569; }
+  .track-rail {
+    position: relative; width: 100%; height: 3px;
+    background: #1B2738; border-radius: 1px; overflow: visible;
+  }
+  .track-fill {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 62%;
+    background: #10B981;
+  }
+  .track-knob {
+    position: absolute; top: 50%; left: 62%;
+    width: 6px; height: 14px; transform: translate(-50%, -50%);
+    background: #A7F3D0; border: 1px solid #080D15; border-radius: 1px;
+    box-shadow: 0 0 6px rgba(16, 185, 129, 0.85);
+  }
+  .time-meta {
+    display: flex; flex-direction: column; align-items: flex-end;
+    min-width: 78px; line-height: 1.15; flex-shrink: 0;
+  }
+  .time-phase { font-size: 9px; font-weight: 700; color: #10B981; letter-spacing: 0.06em; }
+  .time-clock { font-size: 10px; color: #94A3B8; font-variant-numeric: tabular-nums; }
+  @media (max-width: 520px) {
+    .scrubber-dock { gap: 7px; padding: 6px 9px; }
+    .time-meta { min-width: 64px; }
+    .time-phase { font-size: 8px; }
+    .time-clock { font-size: 9px; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="iso"></canvas>
+  <canvas id="hud"></canvas>
+</div>
+
+<div class="top-badge" id="topBadge">
+  <span class="dot"></span>
+  <span>CONTENDER 2 · 2.5D Isometric Micropixel Canvas</span>
+</div>
+
+<div class="scrubber-dock" id="scrubberDock">
+  <button class="btn-icon" id="playBtn" title="Play / Pause" aria-label="Play or Pause">&#10074;&#10074;</button>
+  <div class="track-wrap" id="scrubTrack" role="slider" aria-label="Timeline Scrubber" aria-valuemin="0" aria-valuemax="100" aria-valuenow="64">
+    <div class="track-ticks" id="trackTicks"></div>
+    <div class="track-rail">
+      <div class="track-fill" id="trackFill"></div>
+      <div class="track-knob" id="trackKnob"></div>
+    </div>
+  </div>
+  <div class="time-meta">
+    <span class="time-phase" id="timePhase">VAULT SYNC</span>
+    <span class="time-clock" id="timeClock">T+14:22.4</span>
+  </div>
+  <button class="btn-icon" id="resetBtn" title="Reset Camera" aria-label="Reset Camera">&#8634;</button>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. CONSTANTS, PALETTE & CAMPUS GEOMETRY
+  // =========================================================================
+  const INK = '#080D15';
+  const GRID_N = 28;
+  const VAULT_MIN = 19.2;
+  const VAULT_MAX = 27.6;
+  const VAULT_DEPTH = -21;
+
+  const PAL = {
+    bg: '#0C131D',
+    deckTop: '#16202F',
+    deckTopAlt: '#182334',
+    deckGrid: '#0E1622',
+    deckLip: '#26354B',
+    cliffL: '#111926',
+    cliffR: '#0B111A',
+    cliffStepL: '#1A2536',
+    cliffStepR: '#0E1622',
+    steelTop: '#334155',
+    steelL: '#243144',
+    steelR: '#16202F',
+    steelHi: '#64748B',
+    laserHalo: '#064E3B',
+    laserMid: '#10B981',
+    laserCore: '#A7F3D0',
+    doorOuter: '#D97706',
+    doorMid: '#F59E0B',
+    doorCore: '#FEF3C7',
+    vaultFloor: '#0F1824',
+    vaultWallL: '#182436',
+    vaultWallR: '#111A28',
+    vaultLedge: '#28384F',
+    tier1: { dark: '#0369A1', mid: '#0EA5E9', bright: '#7DD3FC', hot: '#E0F2FE', label: '#38BDF8' },
+    tier2: { dark: '#047857', mid: '#10B981', bright: '#6EE7B7', hot: '#ECFDF5', label: '#34D399' },
+    tier3: { dark: '#B45309', mid: '#F59E0B', bright: '#FCD34D', hot: '#FFFBEB', label: '#FBBF24' }
+  };
+
+  // 6 Glass C-Suite Wings + Central Fab Core + Front-Left Cleanroom Annex
+  const WINGS = [
+    { id: 'CPO', label: 'CPO', accent: '#38BDF8', gx: 1.0,  gy: 1.0,  sx: 6.8, sy: 6.8, h: 12, doorSide: 'right', floorA: '#28394F', floorB: '#223145', role: 'cpo' },
+    { id: 'CTO', label: 'CTO', accent: '#22D3EE', gx: 1.0,  gy: 10.6, sx: 6.8, sy: 6.8, h: 12, doorSide: 'left',  floorA: '#23344A', floorB: '#1E2D40', role: 'cto' },
+    { id: 'CFO', label: 'CFO', accent: '#FBBF24', gx: 10.6, gy: 1.0,  sx: 6.8, sy: 6.8, h: 12, doorSide: 'right', floorA: '#22363E', floorB: '#1D2D35', role: 'cfo' },
+    { id: 'CEO', label: 'CEO', accent: '#F59E0B', gx: 1.0,  gy: 19.6, sx: 6.8, sy: 7.0, h: 12, doorSide: 'left',  floorA: '#352A24', floorB: '#2B221D', role: 'ceo' },
+    { id: 'FAB', label: '',    accent: '#38BDF8', gx: 10.6, gy: 10.6, sx: 6.8, sy: 6.8, h: 11, doorSide: 'both',  floorA: '#24374C', floorB: '#1F3043', role: 'fab' },
+    { id: 'CMO', label: 'CMO', accent: '#A78BFA', gx: 19.6, gy: 1.0,  sx: 7.0, sy: 6.8, h: 12, doorSide: 'right', floorA: '#27314A', floorB: '#202940', role: 'cmo' },
+    { id: 'ANX', label: '',    accent: '#10B981', gx: 10.6, gy: 19.6, sx: 6.8, sy: 7.0, h: 11, doorSide: 'left',  floorA: '#223446', floorB: '#1D2D3D', role: 'anx' },
+    { id: 'CCO', label: 'CCO', accent: '#10B981', gx: 19.6, gy: 10.6, sx: 7.0, sy: 6.8, h: 12, doorSide: 'right', floorA: '#1E3538', floorB: '#192C30', role: 'cco' }
+  ];
+
+  // 9 Silos in 3x3 Subterranean Matrix inside Front Cutaway Vault
+  const SILO_POS = [21.0, 23.4, 25.8];
+  const SILOS = [];
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 3; c++) {
+      // Back diagonal = Tier 1 Sapphire, Mid = Tier 2 Emerald, Front = Tier 3 Amber
+      const sum = r + c;
+      const tier = sum <= 1 ? 1 : (sum <= 2 ? 2 : 3);
+      SILOS.push({
+        gx: SILO_POS[c],
+        gy: SILO_POS[r],
+        tier,
+        pal: tier === 1 ? PAL.tier1 : (tier === 2 ? PAL.tier2 : PAL.tier3),
+        phase: (r * 3 + c) * 0.7
+      });
+    }
+  }
+
+  // 6 Data Waterfalls (3 from NW rim gx=19.2, 3 from NE rim gy=19.2)
+  const WATERFALLS = [
+    { gx: 19.2, gy: 21.0, axis: 'x', pal: PAL.tier1, seed: 0.1 },
+    { gx: 19.2, gy: 23.4, axis: 'x', pal: PAL.tier2, seed: 1.4 },
+    { gx: 19.2, gy: 25.8, axis: 'x', pal: PAL.tier3, seed: 2.7 },
+    { gx: 21.0, gy: 19.2, axis: 'y', pal: PAL.tier1, seed: 0.8 },
+    { gx: 23.4, gy: 19.2, axis: 'y', pal: PAL.tier2, seed: 2.1 },
+    { gx: 25.8, gy: 19.2, axis: 'y', pal: PAL.tier3, seed: 3.4 }
+  ];
+
+  // 20 Animated 4x7 Pixel Bunny-Suit Engineers on Emerald Aisles
+  const AISLE_PATHS = [
+    { axis: 'x', fixed: 8.8,  min: 1.2, max: 26.8 },
+    { axis: 'x', fixed: 9.7,  min: 1.2, max: 26.8 },
+    { axis: 'x', fixed: 18.5, min: 1.2, max: 18.2 },
+    { axis: 'y', fixed: 8.8,  min: 1.2, max: 26.8 },
+    { axis: 'y', fixed: 9.7,  min: 1.2, max: 26.8 },
+    { axis: 'y', fixed: 18.5, min: 1.2, max: 18.2 },
+    { axis: 'x', fixed: 27.2, min: 1.5, max: 17.8 },
+    { axis: 'y', fixed: 27.2, min: 1.5, max: 17.8 }
+  ];
+  const ENGINEERS = [];
+  for (let i = 0; i < 20; i++) {
+    const p = AISLE_PATHS[i % AISLE_PATHS.length];
+    ENGINEERS.push({
+      axis: p.axis,
+      fixed: p.fixed + ((i % 3) - 1) * 0.28,
+      min: p.min,
+      max: p.max,
+      speed: 0.55 + (i % 5) * 0.14,
+      offset: (i * 3.73) % (p.max - p.min),
+      yellow: (i % 3 === 0)
+    });
+  }
+
+  // 8 Animated Pixel AGV Carts on Main Aisles
+  const AGVS = [
+    { axis: 'x', fixed: 9.2,  min: 1.2, max: 26.6, speed: 1.35, offset: 2.0,  payload: 'cyan' },
+    { axis: 'x', fixed: 9.2,  min: 1.2, max: 26.6, speed: 1.20, offset: 15.5, payload: 'amber' },
+    { axis: 'y', fixed: 9.2,  min: 1.2, max: 26.6, speed: 1.40, offset: 5.0,  payload: 'emerald' },
+    { axis: 'y', fixed: 9.2,  min: 1.2, max: 26.6, speed: 1.15, offset: 18.0, payload: 'cyan' },
+    { axis: 'x', fixed: 18.5, min: 1.2, max: 17.8, speed: 1.10, offset: 1.0,  payload: 'emerald' },
+    { axis: 'y', fixed: 18.5, min: 1.2, max: 17.8, speed: 1.25, offset: 8.2,  payload: 'amber' },
+    { axis: 'x', fixed: 27.3, min: 1.8, max: 17.5, speed: 0.95, offset: 4.5,  payload: 'cyan' },
+    { axis: 'y', fixed: 27.3, min: 1.8, max: 17.5, speed: 1.05, offset: 11.0, payload: 'emerald' }
+  ];
+
+  // 6 Animated Monorail Train Pods on Elevated Viaduct (gx=9.2 and gy=9.2, z=14)
+  const TRAINS = [
+    { axis: 'x', fixed: 9.2, speed: 2.8, offset: 1.0,  color: 'amber', dir: 1 },
+    { axis: 'x', fixed: 9.2, speed: 2.6, offset: 15.0, color: 'cyan',  dir: -1 },
+    { axis: 'y', fixed: 9.2, speed: 2.9, offset: 4.5,  color: 'cyan',  dir: 1 },
+    { axis: 'y', fixed: 9.2, speed: 2.5, offset: 19.0, color: 'amber', dir: -1 },
+    { axis: 'x', fixed: 9.2, speed: 2.7, offset: 22.0, color: 'cyan',  dir: 1 },
+    { axis: 'y', fixed: 9.2, speed: 2.6, offset: 11.5, color: 'amber', dir: -1 }
+  ];
+
+  // =========================================================================
+  // 2. CANVAS, VIRTUAL RESOLUTION & CAMERA STATE
+  // =========================================================================
+  const isoCanvas = document.getElementById('iso');
+  const isoCtx = isoCanvas.getContext('2d', { alpha: false });
+  const hudCanvas = document.getElementById('hud');
+  const hudCtx = hudCanvas.getContext('2d');
+
+  // Static offscreen cache for base obsidian diamond platform + grid + cliffs
+  const staticCanvas = document.createElement('canvas');
+  const staticCtx = staticCanvas.getContext('2d', { alpha: false });
+  let staticDirty = true;
+
+  let VW = 720, VH = 405;
+  let cssW = 1280, cssH = 720, dpr = 1;
+
+  // Camera state in virtual pixel space
+  let camX = 0, camY = 0, camZoom = 1.0;
+  let baseZoom = 1.0, baseX = 0, baseY = 0;
+
+  // Timeline state
+  let playing = true;
+  let simTime = 14.22;
+  const TIMELINE_SPAN = 24.0;
+
+  function computeAutoFit() {
+    cssW = window.innerWidth || 1280;
+    cssH = window.innerHeight || 720;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    const aspect = cssW / cssH;
+    if (cssW >= cssH) {
+      // Desktop / Landscape: exact 720x405 at 16:9
+      VH = 405;
+      VW = Math.max(560, Math.min(860, Math.round(VH * aspect)));
+    } else {
+      // Portrait iPhone: exact 390px virtual width, square pixel height
+      VW = 390;
+      VH = Math.max(540, Math.min(860, Math.round(VW / aspect)));
+    }
+
+    isoCanvas.width = VW;
+    isoCanvas.height = VH;
+    staticCanvas.width = VW;
+    staticCanvas.height = VH;
+    isoCtx.imageSmoothingEnabled = false;
+    staticCtx.imageSmoothingEnabled = false;
+
+    hudCanvas.width = Math.round(cssW * dpr);
+    hudCanvas.height = Math.round(cssH * dpr);
+    hudCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Campus bounding box in scale=1 units (hw=10, hh=5):
+    // X: [-280, +280] -> 560px wide
+    // Y: [-34 (labels/roof), +316 (front vault cliff)] -> 350px tall
+    const padTop = cssW >= cssH ? 30 : 54;
+    const padBot = cssW >= cssH ? 52 : 66;
+    const padSide = cssW >= cssH ? 24 : 14;
+    const availW = VW - padSide * 2;
+    const availH = VH - padTop - padBot;
+
+    const rawFit = Math.min(availW / 566, availH / 352);
+    // Snap default fit cleanly to exact integer 2:1 pixel ratios when close
+    if (cssW >= cssH && rawFit >= 0.92 && rawFit <= 1.15) {
+      baseZoom = 1.0;
+    } else if (cssW < cssH && rawFit >= 0.58 && rawFit <= 0.72) {
+      baseZoom = 0.64;
+    } else {
+      baseZoom = Math.max(0.45, Math.min(1.4, Math.round(rawFit * 20) / 20));
+    }
+
+    baseX = Math.round(VW * 0.5);
+    // Vertical midpoint of [-34, +316] is +141
+    const midY = padTop + availH * 0.5;
+    baseY = Math.round(midY - 141 * baseZoom);
+
+    camZoom = baseZoom;
+    camX = baseX;
+    camY = baseY;
+    staticDirty = true;
+  }
+
+  // Integer 2:1 isometric projection
+  function projX(gx, gy) {
+    return Math.round(camX + (gx - gy) * 10 * camZoom);
+  }
+  function projY(gx, gy, gz) {
+    return Math.round(camY + (gx + gy) * 5 * camZoom - (gz || 0) * camZoom);
+  }
+  function projHudX(gx, gy) {
+    return (camX + (gx - gy) * 10 * camZoom) * (cssW / VW);
+  }
+  function projHudY(gx, gy, gz) {
+    return (camY + (gx + gy) * 5 * camZoom - (gz || 0) * camZoom) * (cssH / VH);
+  }
+
+  // =========================================================================
+  // 3. ZERO-BLUR INTEGER PIXEL RASTERIZER PRIMITIVES
+  // =========================================================================
+  function pxRect(ctx, x, y, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x | 0, y | 0, Math.max(1, w | 0), Math.max(1, h | 0));
+  }
+
+  // Integer Bresenham 1px pixel line with horizontal run batching
+  function drawPixelLine(ctx, x0, y0, x1, y1, color) {
+    x0 |= 0; y0 |= 0; x1 |= 0; y1 |= 0;
+    ctx.fillStyle = color;
+    if (y0 === y1) {
+      const lx = x0 < x1 ? x0 : x1;
+      ctx.fillRect(lx, y0, Math.abs(x1 - x0) + 1, 1);
+      return;
+    }
+    if (x0 === x1) {
+      const ty = y0 < y1 ? y0 : y1;
+      ctx.fillRect(x0, ty, 1, Math.abs(y1 - y0) + 1);
+      return;
+    }
+    const dx = Math.abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
+    const dy = -Math.abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
+    let err = dx + dy;
+    let runX = x0, runY = y0, runW = 1;
+    while (true) {
+      if (x0 === x1 && y0 === y1) {
+        ctx.fillRect(runX, runY, runW, 1);
+        break;
+      }
+      const e2 = err * 2;
+      let nx = x0, ny = y0;
+      if (e2 >= dy) { err += dy; nx += sx; }
+      if (e2 <= dx) { err += dx; ny += sy; }
+      if (ny === runY && nx === runX + runW) {
+        runW++;
+      } else if (ny === runY && nx === runX - 1) {
+        runX = nx; runW++;
+      } else {
+        ctx.fillRect(runX, runY, runW, 1);
+        runX = nx; runY = ny; runW = 1;
+      }
+      x0 = nx; y0 = ny;
+    }
+  }
+
+  // Zero-antialiasing integer scanline convex quad fill
+  function fillQuadPx(ctx, x0, y0, x1, y1, x2, y2, x3, y3, color) {
+    const minY = Math.min(y0, y1, y2, y3) | 0;
+    const maxY = Math.max(y0, y1, y2, y3) | 0;
+    if (maxY < 0 || minY >= VH) return;
+    const ys = Math.max(0, minY);
+    const ye = Math.min(VH - 1, maxY);
+    ctx.fillStyle = color;
+
+    const ex0 = [x0, x1, x2, x3], ey0 = [y0, y1, y2, y3];
+    const ex1 = [x1, x2, x3, x0], ey1 = [y1, y2, y3, y0];
+
+    for (let y = ys; y <= ye; y++) {
+      const sy = y + 0.5;
+      let xMin = 1e9, xMax = -1e9;
+      for (let i = 0; i < 4; i++) {
+        const ay = ey0[i], by = ey1[i];
+        if ((ay <= sy && by > sy) || (by <= sy && ay > sy)) {
+          const ix = ex0[i] + ((sy - ay) / (by - ay)) * (ex1[i] - ex0[i]);
+          if (ix < xMin) xMin = ix;
+          if (ix > xMax) xMax = ix;
+        }
+      }
+      if (xMin <= xMax) {
+        const lx = Math.round(xMin);
+        const rx = Math.round(xMax);
+        const w = rx - lx;
+        if (w > 0) ctx.fillRect(lx, y, w, 1);
+      }
+    }
+  }
+
+  function fillIsoFaceTop(ctx, gx, gy, gz, sx, sy, color) {
+    fillQuadPx(
+      ctx,
+      projX(gx, gy),           projY(gx, gy, gz),
+      projX(gx + sx, gy),      projY(gx + sx, gy, gz),
+      projX(gx + sx, gy + sy), projY(gx + sx, gy + sy, gz),
+      projX(gx, gy + sy),      projY(gx, gy + sy, gz),
+      color
+    );
+  }
+
+  // =========================================================================
+  // 4. CORE ARCHITECTURAL MICROPIXEL PRIMITIVES (REQUESTED HELPERS)
+  // =========================================================================
+
+  /**
+   * drawIsoBox — True 3-Face Isometric Voxel Primitive with 1px Dark Ink Outlines & Specular Highlight
+   */
+  function drawIsoBox(ctx, gx, gy, gz, sx, sy, sz, cTop, cLeft, cRight, outline, opts) {
+    const xN = projX(gx, gy),           yNt = projY(gx, gy, gz + sz);
+    const xE = projX(gx + sx, gy),      yEt = projY(gx + sx, gy, gz + sz);
+    const xS = projX(gx + sx, gy + sy), ySt = projY(gx + sx, gy + sy, gz + sz);
+    const xW = projX(gx, gy + sy),      yWt = projY(gx, gy + sy, gz + sz);
+
+    const yEb = projY(gx + sx, gy, gz);
+    const ySb = projY(gx + sx, gy + sy, gz);
+    const yWb = projY(gx, gy + sy, gz);
+
+    // 1. Left face (facing South-West: W -> S)
+    if (cLeft) fillQuadPx(ctx, xW, yWt, xS, ySt, xS, ySb, xW, yWb, cLeft);
+    // 2. Right face (facing South-East: S -> E)
+    if (cRight) fillQuadPx(ctx, xS, ySt, xE, yEt, xE, yEb, xS, ySb, cRight);
+    // 3. Top face (N -> E -> S -> W)
+    if (cTop) fillQuadPx(ctx, xN, yNt, xE, yEt, xS, ySt, xW, yWt, cTop);
+
+    // 4. Optional 1px specular highlight ridge along bright front-top edges
+    if (opts && opts.specular) {
+      drawPixelLine(ctx, xW + 1, yWt, xS, ySt - 1, opts.specular);
+      drawPixelLine(ctx, xS, ySt - 1, xE - 1, yEt, opts.specular);
+      pxRect(ctx, xS, ySt, 1, 1, opts.specular);
+    }
+
+    // 5. Crisp 1px Dark Ink Outlines (#080D15)
+    if (outline !== false) {
+      const ink = typeof outline === 'string' ? outline : INK;
+      // Outer silhouette
+      drawPixelLine(ctx, xN, yNt, xE, yEt, ink);
+      drawPixelLine(ctx, xE, yEt, xE, yEb, ink);
+      drawPixelLine(ctx, xE, yEb, xS, ySb, ink);
+      drawPixelLine(ctx, xS, ySb, xW, yWb, ink);
+      drawPixelLine(ctx, xW, yWb, xW, yWt, ink);
+      drawPixelLine(ctx, xW, yWt, xN, yNt, ink);
+      // Inner ridges (subtle or full)
+      if (!opts || opts.innerLines !== false) {
+        drawPixelLine(ctx, xW, yWt, xS, ySt, ink);
+        drawPixelLine(ctx, xS, ySt, xE, yEt, ink);
+        drawPixelLine(ctx, xS, ySt, xS, ySb, ink);
+      }
+    }
+  }
+
+  /**
+   * drawIsoCylinder — Horizontally-Striped Glowing Pixel Silo Cylinder
+   */
+  function drawIsoCylinder(ctx, gx, gy, gz, radGrid, height, pal, t, phase) {
+    const cx = projX(gx, gy);
+    const baseY = projY(gx, gy, gz);
+    const topY = projY(gx, gy, gz + height);
+    const rx = Math.max(4, Math.round(radGrid * 10 * camZoom));
+    const ry = Math.max(2, Math.round(radGrid * 5 * camZoom));
+    const hPx = Math.max(8, baseY - topY);
+
+    // Grounded drop shadow
+    ctx.fillStyle = '#05080E';
+    for (let dy = -ry; dy <= ry; dy++) {
+      const span = Math.round(rx * Math.sqrt(Math.max(0, 1 - (dy * dy) / ((ry + 0.5) * (ry + 0.5)))));
+      ctx.fillRect(cx - span - 1, baseY + dy + 1, span * 2 + 2, 1);
+    }
+
+    // Bottom dark steel collar
+    drawEllipseBand(ctx, cx, baseY, rx + 1, ry + 1, '#1E293B', '#0F172A', INK, true);
+
+    // Cylindrical body scanlines with horizontal glowing data stripes
+    const pulse = (t * 2.4 + phase) % 1;
+    for (let i = 0; i < hPx; i++) {
+      const y = baseY - i;
+      const frac = i / hPx;
+      // 5 glowing horizontal data bands separated by 1px dark steel ribs
+      const bandPos = (frac * 5) % 1;
+      const isRib = (i === 0 || i === hPx - 1 || bandPos < 0.22);
+      const isPulseBand = Math.abs(frac - pulse) < 0.14;
+
+      // Left-to-right cylindrical shading across width [-rx, +rx]
+      const xL = cx - rx;
+      const w = rx * 2;
+      // 1px dark ink left & right borders
+      ctx.fillStyle = INK;
+      ctx.fillRect(xL - 1, y, 1, 1);
+      ctx.fillRect(xL + w, y, 1, 1);
+
+      if (isRib) {
+        ctx.fillStyle = '#1E293B';
+        ctx.fillRect(xL, y, Math.ceil(w * 0.55), 1);
+        ctx.fillStyle = '#0F172A';
+        ctx.fillRect(xL + Math.ceil(w * 0.55), y, w - Math.ceil(w * 0.55), 1);
+      } else {
+        // 4-step quantized cylindrical shading (zero blurry gradients)
+        const s1 = Math.max(1, Math.round(w * 0.18));
+        const s2 = Math.max(1, Math.round(w * 0.36));
+        const s3 = Math.max(1, Math.round(w * 0.68));
+        ctx.fillStyle = pal.mid;
+        ctx.fillRect(xL, y, s1, 1);
+        ctx.fillStyle = isPulseBand ? pal.hot : pal.bright;
+        ctx.fillRect(xL + s1, y, s2 - s1, 1);
+        ctx.fillStyle = isPulseBand ? pal.bright : pal.mid;
+        ctx.fillRect(xL + s2, y, s3 - s2, 1);
+        ctx.fillStyle = pal.dark;
+        ctx.fillRect(xL + s3, y, w - s3, 1);
+        // 1px crisp specular highlight streak
+        ctx.fillStyle = pal.hot;
+        ctx.fillRect(xL + s1 + 1, y, 1, 1);
+      }
+    }
+
+    // Top steel endcap with glowing core ring
+    drawEllipseBand(ctx, cx, topY, rx + 1, ry + 1, '#334155', '#475569', INK, false);
+    drawEllipseBand(ctx, cx, topY, Math.max(2, rx - 2), Math.max(1, ry - 1), pal.mid, pal.bright, null, false);
+    pxRect(ctx, cx - 1, topY, 2, 1, pal.hot);
+  }
+
+  function drawEllipseBand(ctx, cx, cy, rx, ry, fillColor, hiColor, outlineColor, lowerOnly) {
+    for (let dy = lowerOnly ? 0 : -ry; dy <= ry; dy++) {
+      const span = Math.round(rx * Math.sqrt(Math.max(0, 1 - (dy * dy) / ((ry + 0.4) * (ry + 0.4)))));
+      if (outlineColor) {
+        ctx.fillStyle = outlineColor;
+        ctx.fillRect(cx - span - 1, cy + dy, span * 2 + 2, 1);
+      }
+      ctx.fillStyle = (dy < 0 && hiColor) ? hiColor : fillColor;
+      if (span > 0) ctx.fillRect(cx - span, cy + dy, span * 2, 1);
+    }
+    if (outlineColor) {
+      ctx.fillStyle = outlineColor;
+      ctx.fillRect(cx - Math.max(1, rx - 1), cy + ry + 1, Math.max(2, (rx - 1) * 2), 1);
+      if (!lowerOnly) ctx.fillRect(cx - Math.max(1, rx - 1), cy - ry - 1, Math.max(2, (rx - 1) * 2), 1);
+    }
+  }
+
+  /**
+   * drawPixelEngineer — Crisp 4x7 Pixel Bunny-Suit Cleanroom Engineer
+   */
+  function drawPixelEngineer(ctx, gx, gy, gz, isYellow, phase) {
+    const sx = projX(gx, gy);
+    const sy = projY(gx, gy, gz);
+    const step = Math.floor(phase * 6) % 2;
+
+    const suitMain = isYellow ? '#FACC15' : '#F1F5F9';
+    const suitShade = isYellow ? '#CA8A04' : '#94A3B8';
+    const visor = isYellow ? '#0F172A' : '#0284C7';
+
+    // Grounded 4x1 dark shadow
+    pxRect(ctx, sx - 2, sy, 4, 1, '#060A10');
+    // Boots (animated 2-frame stride)
+    pxRect(ctx, sx - 1, sy - 1 - (step ? 0 : 1), 1, 1 + (step ? 0 : 0), '#1E293B');
+    pxRect(ctx, sx + 1, sy - 1 - (step ? 1 : 0), 1, 1, '#1E293B');
+    // Legs
+    pxRect(ctx, sx - 1, sy - 2, 1, 1, suitShade);
+    pxRect(ctx, sx + 1, sy - 2, 1, 1, suitShade);
+    // Torso (4px wide with dark ink side contrast)
+    pxRect(ctx, sx - 2, sy - 5, 4, 3, INK);
+    pxRect(ctx, sx - 1, sy - 5, 2, 3, suitMain);
+    pxRect(ctx, sx + 1, sy - 4, 1, 2, suitShade);
+    // Hooded cleanroom helmet + cyan/dark visor
+    pxRect(ctx, sx - 2, sy - 7, 4, 2, INK);
+    pxRect(ctx, sx - 1, sy - 7, 2, 2, suitMain);
+    pxRect(ctx, sx, sy - 6, 1, 1, visor);
+  }
+
+  /**
+   * drawAGV — Animated Autonomous Guided Vehicle Cart
+   */
+  function drawAGV(ctx, gx, gy, gz, axis, dir, payloadType, t) {
+    const sx = projX(gx, gy);
+    const sy = projY(gx, gy, gz);
+
+    // Emerald laser guidance halo on cleanroom floor
+    pxRect(ctx, sx - 5, sy, 10, 2, PAL.laserHalo);
+    pxRect(ctx, sx - 3, sy + 1, 6, 1, PAL.laserMid);
+
+    // AGV dark steel base voxel
+    drawIsoBox(ctx, gx - 0.38, gy - 0.38, gz + 0.5, 0.76, 0.76, 2.2, '#334155', '#1E293B', '#0F172A', INK, { innerLines: false });
+
+    // Payload wafer pod on top
+    const pCol = payloadType === 'amber'
+      ? ['#F59E0B', '#D97706', '#92400E']
+      : payloadType === 'emerald'
+      ? ['#34D399', '#10B981', '#047857']
+      : ['#7DD3FC', '#0EA5E9', '#0369A1'];
+    drawIsoBox(ctx, gx - 0.24, gy - 0.24, gz + 2.7, 0.48, 0.48, 2.2, pCol[0], pCol[1], pCol[2], INK, { innerLines: false });
+
+    // Blinking headlight / beacon pixel
+    const blink = (Math.floor(t * 5 + gx) % 2) === 0;
+    const hOffX = axis === 'x' ? (dir > 0 ? 3 : -3) : (dir > 0 ? -3 : 3);
+    pxRect(ctx, sx + hOffX, sy - 2, 2, 1, blink ? '#FEF08A' : '#38BDF8');
+  }
+
+  /**
+   * drawPixelWaterfall — Animated Glowing Pixel-Stepped Data Waterfall into Cutaway Silos
+   */
+  function drawPixelWaterfall(ctx, wf, t) {
+    const pal = wf.pal;
+    const isX = wf.axis === 'x';
+    // Glowing intake spout flush with obsidian retaining rim
+    const spoutGx = isX ? wf.gx - 0.5 : wf.gx;
+    const spoutGy = isX ? wf.gy : wf.gy - 0.5;
+    drawPixelLine(ctx, projX(spoutGx, spoutGy), projY(spoutGx, spoutGy, 0), projX(wf.gx, wf.gy), projY(wf.gx, wf.gy, 0), pal.bright);
+    drawPixelLine(ctx, projX(spoutGx, spoutGy), projY(spoutGx, spoutGy, 0) + 1, projX(wf.gx, wf.gy), projY(wf.gx, wf.gy, 0) + 1, pal.mid);
+
+    // Multi-stream pixel-stepped waterfall ribbon arcing over lip and cascading vertically into vault
+    const steps = 16;
+    const w = Math.max(4, Math.round(6 * camZoom));
+    const h = Math.max(2, Math.round(2.3 * camZoom));
+    for (let s = 0; s < steps; s++) {
+      const f = s / (steps - 1);
+      // Smooth stepped outward arc over rim, then steep waterfall plunge
+      const out = f < 0.4 ? Math.sin((f / 0.4) * Math.PI * 0.5) * 1.15 : 1.15 + (f - 0.4) * 0.25;
+      const drop = -(Math.pow(f, 1.55) * 17.5);
+      const gx = isX ? wf.gx + out : wf.gx;
+      const gy = isX ? wf.gy : wf.gy + out;
+      const sx = projX(gx, gy);
+      const sy = projY(gx, gy, drop);
+
+      // Dark 1px edge contrast + luminous pixel curtain
+      pxRect(ctx, sx - (w >> 1) - 1, sy, w + 2, h, pal.dark);
+      pxRect(ctx, sx - (w >> 1), sy, w, h, pal.mid);
+
+      // 3-lane animated descending bright pixel streaks
+      const p1 = ((s - t * 14 + wf.seed * 9) % 5 + 5) % 5;
+      const p2 = ((s - t * 18 + wf.seed * 6 + 2.2) % 4 + 4) % 4;
+      const p3 = ((s - t * 12 + wf.seed * 11 + 3.4) % 6 + 6) % 6;
+      if (p1 < 1.5) pxRect(ctx, sx - (w >> 1) + 1, sy, Math.max(1, w - 2), h, pal.bright);
+      if (p2 < 1.0) pxRect(ctx, sx - 1, sy, 1, h, pal.hot);
+      if (p3 < 1.1) pxRect(ctx, sx + 1, sy, 1, Math.max(1, h - 1), '#FFFFFF');
+    }
+
+    // Rim crest glow + animated base splash mist pixels
+    const rimX = projX(wf.gx, wf.gy), rimY = projY(wf.gx, wf.gy, 0);
+    pxRect(ctx, rimX - 2, rimY - 1, 5, 2, pal.bright);
+    pxRect(ctx, rimX - 1, rimY - 1, 3, 1, pal.hot);
+
+    const endGx = isX ? wf.gx + 1.3 : wf.gx;
+    const endGy = isX ? wf.gy : wf.gy + 1.3;
+    const endX = projX(endGx, endGy), endY = projY(endGx, endGy, -17.5);
+    const sp = Math.floor(t * 10 + wf.seed * 5) % 3;
+    pxRect(ctx, endX - 3 - sp, endY, 2, 1, pal.bright);
+    pxRect(ctx, endX + 2 + sp, endY - 1, 2, 1, pal.hot);
+    pxRect(ctx, endX - 2, endY + 1, 5, 1, pal.bright);
+    pxRect(ctx, endX - 1, endY + 1, 3, 1, '#FFFFFF');
+  }
+
+  // =========================================================================
+  // 5. GLASS C-SUITE WINGS & BESPOKE 3-SUB-DEPARTMENT INTERIORS
+  // =========================================================================
+
+  function drawGlassPanel(ctx, x0, y0, x1, y1, hPx, tintRGBA, frameColor) {
+    // Crisp semi-transparent glass sheet (zero milkiness)
+    ctx.fillStyle = tintRGBA;
+    const minX = Math.min(x0, x1), maxX = Math.max(x0, x1);
+    const dx = x1 - x0, dy = y1 - y0;
+    const steps = Math.max(1, Math.abs(dx));
+    for (let i = 0; i <= steps; i++) {
+      const x = Math.round(x0 + (dx * i) / steps);
+      const y = Math.round(y0 + (dy * i) / steps);
+      ctx.fillRect(x, y - hPx, 1, hPx);
+    }
+    // Crisp 1px diagonal pixel specular gleam
+    const midX = (x0 + x1) >> 1;
+    const midY = (y0 + y1) >> 1;
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.28)';
+    for (let k = -2; k <= 2; k++) {
+      ctx.fillRect(midX + k, midY - (hPx >> 1) - k, 1, 2);
+    }
+    // Dark gunmetal bottom & top mullions + center mullion
+    drawPixelLine(ctx, x0, y0, x1, y1, frameColor);
+    drawPixelLine(ctx, x0, y0 - hPx, x1, y1 - hPx, frameColor);
+    drawPixelLine(ctx, midX, midY, midX, midY - hPx, '#1C283B');
+    // Top steel cornice highlight
+    drawPixelLine(ctx, x0, y0 - hPx - 1, x1, y1 - hPx - 1, '#475569');
+  }
+
+  function drawDoorway(ctx, gx, gy, side) {
+    const hDoor = Math.max(5, Math.round(6.5 * camZoom));
+    if (side === 'left') {
+      // Door cut into front-left wall (along gx, at gy + sy)
+      const x0 = projX(gx, gy), y0 = projY(gx, gy, 0);
+      const x1 = projX(gx + 1.3, gy), y1 = projY(gx + 1.3, gy, 0);
+      // Warm amber golden floor spill outside on cleanroom aisle
+      fillIsoFaceTop(ctx, gx - 0.15, gy + 0.05, 0.1, 1.6, 1.15, 'rgba(245, 158, 11, 0.28)');
+      fillIsoFaceTop(ctx, gx + 0.1, gy + 0.05, 0.1, 1.1, 0.65, 'rgba(254, 240, 138, 0.42)');
+      // Glowing doorway aperture
+      fillQuadPx(ctx, x0, y0 - hDoor, x1, y1 - hDoor, x1, y1, x0, y0, PAL.doorMid);
+      fillQuadPx(ctx, x0 + 2, y0 - hDoor + 1, x1 - 2, y1 - hDoor + 1, x1 - 2, y1, x0 + 2, y0, PAL.doorCore);
+      // Dark gunmetal frame
+      drawPixelLine(ctx, x0, y0, x0, y0 - hDoor, INK);
+      drawPixelLine(ctx, x1, y1, x1, y1 - hDoor, INK);
+      drawPixelLine(ctx, x0, y0 - hDoor, x1, y1 - hDoor, PAL.doorOuter);
+    } else {
+      // Door cut into front-right wall (along gy, at gx + sx)
+      const x0 = projX(gx, gy), y0 = projY(gx, gy, 0);
+      const x1 = projX(gx, gy + 1.3), y1 = projY(gx, gy + 1.3, 0);
+      // Golden floor spill outside
+      fillIsoFaceTop(ctx, gx + 0.05, gy - 0.15, 0.1, 1.15, 1.6, 'rgba(245, 158, 11, 0.28)');
+      fillIsoFaceTop(ctx, gx + 0.05, gy + 0.1, 0.1, 0.65, 1.1, 'rgba(254, 240, 138, 0.42)');
+      // Glowing doorway aperture
+      fillQuadPx(ctx, x0, y0 - hDoor, x1, y1 - hDoor, x1, y1, x0, y0, PAL.doorMid);
+      fillQuadPx(ctx, x0 - 2, y0 - hDoor + 1, x1 + 2, y1 - hDoor + 1, x1 + 2, y1, x0 - 2, y0, PAL.doorCore);
+      drawPixelLine(ctx, x0, y0, x0, y0 - hDoor, INK);
+      drawPixelLine(ctx, x1, y1, x1, y1 - hDoor, INK);
+      drawPixelLine(ctx, x0, y0 - hDoor, x1, y1 - hDoor, PAL.doorOuter);
+    }
+  }
+
+  function drawServerRack(ctx, gx, gy, gz, t, seed) {
+    drawIsoBox(ctx, gx, gy, gz, 0.85, 0.75, 5.4, '#334155', '#1E293B', '#0F172A', INK, { innerLines: false });
+    // Blinking multi-color pixel LEDs on front faces
+    const sx = projX(gx + 0.4, gy + 0.75);
+    const sy = projY(gx + 0.4, gy + 0.75, gz);
+    const colors = ['#38BDF8', '#10B981', '#F59E0B', '#F43F5E'];
+    for (let r = 0; r < 3; r++) {
+      const on = ((Math.floor(t * 4 + seed + r * 1.7)) % 3) !== 0;
+      const col = on ? colors[(seed + r) % colors.length] : '#1E293B';
+      pxRect(ctx, sx - 1, sy - 2 - r * Math.max(1, Math.round(1.3 * camZoom)), 2, 1, col);
+    }
+  }
+
+  function drawLithoAndRobot(ctx, gx, gy, gz, t) {
+    // Cyan glowing wafer lithography chamber
+    drawIsoBox(ctx, gx, gy, gz, 1.8, 1.6, 1.4, '#475569', '#334155', '#1E293B', INK, { innerLines: false });
+    drawIsoBox(ctx, gx + 0.25, gy + 0.25, gz + 1.4, 1.3, 1.1, 3.6, '#7DD3FC', '#0EA5E9', '#0369A1', INK, { specular: '#E0F2FE' });
+    // Glowing cyan wafer core inside
+    const wx = projX(gx + 0.9, gy + 0.8);
+    const wy = projY(gx + 0.9, gy + 0.8, gz + 3.2);
+    pxRect(ctx, wx - 2, wy, 4, 1, (Math.floor(t * 6) % 2) ? '#E0F2FE' : '#38BDF8');
+
+    // Articulated Yellow Robotic Arm next to lithography chamber
+    const rx = gx + 2.2, ry = gy + 0.9;
+    drawIsoBox(ctx, rx - 0.35, ry - 0.35, gz, 0.7, 0.7, 1.6, '#FACC15', '#CA8A04', '#854D0E', INK, { innerLines: false });
+    const basePx = projX(rx, ry), basePy = projY(rx, ry, gz + 1.6);
+    const sway = Math.round(Math.sin(t * 2.2) * 2.2 * camZoom);
+    const elbowX = basePx + sway - Math.round(2 * camZoom);
+    const elbowY = basePy - Math.round(4.5 * camZoom);
+    const tipX = elbowX - Math.round(3.5 * camZoom);
+    const tipY = elbowY + Math.round(1.5 * camZoom) + (Math.round(Math.cos(t * 2.2) * camZoom));
+    drawPixelLine(ctx, basePx, basePy, elbowX, elbowY, '#FACC15');
+    drawPixelLine(ctx, basePx + 1, basePy, elbowX + 1, elbowY, '#CA8A04');
+    drawPixelLine(ctx, elbowX, elbowY, tipX, tipY, '#FDE047');
+    pxRect(ctx, elbowX, elbowY, 2, 2, INK);
+    pxRect(ctx, tipX - 1, tipY, 2, 2, '#38BDF8');
+  }
+
+  function drawDesk(ctx, gx, gy, gz, topCol, screenCol) {
+    drawIsoBox(ctx, gx, gy, gz, 1.35, 0.85, 1.6, topCol, '#334155', '#1E293B', INK, { innerLines: false });
+    // Glowing pixel monitor
+    drawIsoBox(ctx, gx + 0.25, gy + 0.15, gz + 1.6, 0.85, 0.22, 1.4, '#475569', screenCol, '#0F172A', INK, { innerLines: false });
+  }
+
+  function drawWallScreen(ctx, gx, gy, gz, len, axis, color) {
+    if (axis === 'x') {
+      drawIsoBox(ctx, gx, gy, gz, len, 0.18, 3.2, '#334155', color, '#0F172A', INK, { innerLines: false });
+    } else {
+      drawIsoBox(ctx, gx, gy, gz, 0.18, len, 3.2, '#334155', '#0F172A', color, INK, { innerLines: false });
+    }
+  }
+
+  function drawWingInterior(ctx, w, t) {
+    const x = w.gx, y = w.gy, z = 0.6;
+
+    // 3 Sub-Department Interior Glass Partitions (drawn before front furniture)
+    const midX = x + w.sx * 0.48;
+    const midY = y + w.sy * 0.50;
+    const partH = Math.max(4, Math.round(7.5 * camZoom));
+    // Back partition along gy
+    drawGlassPanel(ctx, projX(midX, y + 0.2), projY(midX, y + 0.2, z), projX(midX, midY), projY(midX, midY, z), partH, 'rgba(125,211,252,0.12)', '#26354B');
+    // Cross partition along gx
+    drawGlassPanel(ctx, projX(x + 0.2, midY), projY(x + 0.2, midY, z), projX(x + w.sx - 0.2, midY), projY(x + w.sx - 0.2, midY, z), partH, 'rgba(125,211,252,0.12)', '#26354B');
+
+    if (w.role === 'ceo') {
+      // Sub-Dept 1 (Back-Left): Cyan wall strategy screens + executive war desk
+      drawWallScreen(ctx, x + 0.5, y + 0.3, z + 3.2, 2.2, 'x', '#38BDF8');
+      drawDesk(ctx, x + 0.8, y + 1.4, z, '#925B34', '#7DD3FC');
+      // Sub-Dept 2 (Back-Right): Telemetry console + amber holo table
+      drawWallScreen(ctx, x + 4.0, y + 0.3, z + 3.2, 2.0, 'x', '#38BDF8');
+      drawIsoBox(ctx, x + 4.2, y + 1.4, z, 1.6, 1.3, 1.5, '#64748B', '#334155', '#1E293B', INK, { innerLines: false });
+      drawIsoBox(ctx, x + 4.5, y + 1.7, z + 1.5, 1.0, 0.7, 0.8, '#FDE68A', '#F59E0B', '#B45309', INK, { innerLines: false });
+      // Sub-Dept 3 (Front): Iconic Warm Oak Boardroom Table + Executive Chairs
+      drawIsoBox(ctx, x + 1.2, y + 4.2, z, 4.1, 1.6, 1.8, '#B87846', '#925B34', '#6B3E20', INK, { specular: '#E5A973' });
+      // Chairs flanking boardroom table
+      for (let c = 0; c < 3; c++) {
+        drawIsoBox(ctx, x + 1.5 + c * 1.3, y + 3.6, z, 0.55, 0.45, 1.7, '#475569', '#334155', '#1E293B', INK, { innerLines: false });
+        drawIsoBox(ctx, x + 1.5 + c * 1.3, y + 6.0, z, 0.55, 0.45, 1.7, '#475569', '#334155', '#1E293B', INK, { innerLines: false });
+      }
+      drawPixelEngineer(ctx, x + 5.7, y + 4.9, z, false, t * 0.3);
+    } else if (w.role === 'cto') {
+      // Sub-Dept 1 (Back-Left): Blinking multi-color pixel server racks
+      drawServerRack(ctx, x + 0.6, y + 0.7, z, t, 1);
+      drawServerRack(ctx, x + 1.7, y + 0.7, z, t, 2);
+      drawServerRack(ctx, x + 0.6, y + 1.8, z, t, 3);
+      drawServerRack(ctx, x + 1.7, y + 1.8, z, t, 4);
+      // Sub-Dept 2 (Back-Right): Cyan lithography chamber + yellow robotic arm
+      drawLithoAndRobot(ctx, x + 3.6, y + 0.9, z, t);
+      // Sub-Dept 3 (Front): Dev workstations with dual cyan monitors
+      drawDesk(ctx, x + 0.8, y + 4.3, z, '#94A3B8', '#38BDF8');
+      drawDesk(ctx, x + 2.7, y + 4.3, z, '#94A3B8', '#22D3EE');
+      drawDesk(ctx, x + 4.6, y + 4.3, z, '#94A3B8', '#34D399');
+      drawPixelEngineer(ctx, x + 3.4, y + 5.6, z, true, t * 0.4);
+    } else if (w.role === 'cpo') {
+      // Sub-Dept 1 (Back-Left): Bright white/cyan design workstations
+      drawWallScreen(ctx, x + 0.5, y + 0.3, z + 3.2, 2.2, 'x', '#7DD3FC');
+      drawDesk(ctx, x + 0.7, y + 1.5, z, '#E2E8F0', '#38BDF8');
+      // Sub-Dept 2 (Back-Right): Prototype cyan wireframe plinth
+      drawIsoBox(ctx, x + 4.2, y + 1.2, z, 1.5, 1.5, 1.6, '#F1F5F9', '#CBD5E1', '#94A3B8', INK, { innerLines: false });
+      drawIsoBox(ctx, x + 4.5, y + 1.5, z + 1.6, 0.9, 0.9, 1.6, '#E0F2FE', '#38BDF8', '#0284C7', INK, { specular: '#FFFFFF' });
+      // Sub-Dept 3 (Front): White studio review pods
+      drawDesk(ctx, x + 0.9, y + 4.2, z, '#F1F5F9', '#38BDF8');
+      drawDesk(ctx, x + 3.2, y + 4.2, z, '#F1F5F9', '#7DD3FC');
+      drawDesk(ctx, x + 4.9, y + 4.2, z, '#E2E8F0', '#22D3EE');
+      drawPixelEngineer(ctx, x + 2.5, y + 5.4, z, false, t * 0.35);
+    } else if (w.role === 'cfo') {
+      // Sub-Dept 1 (Back-Left): Emerald/gold telemetry wall + terminals
+      drawWallScreen(ctx, x + 0.5, y + 0.3, z + 3.2, 2.3, 'x', '#10B981');
+      drawDesk(ctx, x + 0.8, y + 1.5, z, '#475569', '#FBBF24');
+      // Sub-Dept 2 (Back-Right): Gold ledger vault pillar
+      drawWallScreen(ctx, x + 4.0, y + 0.3, z + 3.2, 2.0, 'x', '#F59E0B');
+      drawIsoBox(ctx, x + 4.3, y + 1.2, z, 1.4, 1.4, 3.8, '#FDE68A', '#F59E0B', '#B45309', INK, { specular: '#FFFBEB' });
+      // Sub-Dept 3 (Front): Emerald/gold telemetry desks
+      drawDesk(ctx, x + 0.9, y + 4.2, z, '#64748B', '#10B981');
+      drawDesk(ctx, x + 2.8, y + 4.2, z, '#64748B', '#FBBF24');
+      drawDesk(ctx, x + 4.7, y + 4.2, z, '#64748B', '#34D399');
+      drawPixelEngineer(ctx, x + 2.2, y + 5.4, z, true, t * 0.25);
+    } else if (w.role === 'cmo') {
+      // Sub-Dept 1 (Back-Left): Multi-screen analytics wall
+      drawWallScreen(ctx, x + 0.5, y + 0.3, z + 3.2, 2.4, 'x', '#A78BFA');
+      drawDesk(ctx, x + 0.8, y + 1.5, z, '#CBD5E1', '#38BDF8');
+      // Sub-Dept 2 (Back-Right): Broadcast studio rig + cyan/amber display
+      drawWallScreen(ctx, x + 4.0, y + 0.3, z + 3.2, 2.2, 'x', '#38BDF8');
+      drawIsoBox(ctx, x + 4.4, y + 1.5, z, 1.4, 1.2, 1.7, '#E2E8F0', '#64748B', '#334155', INK, { innerLines: false });
+      drawIsoBox(ctx, x + 4.7, y + 1.7, z + 1.7, 0.7, 0.7, 1.3, '#FDE047', '#F59E0B', '#92400E', INK, { innerLines: false });
+      // Sub-Dept 3 (Front): Studio desks
+      drawDesk(ctx, x + 1.0, y + 4.2, z, '#CBD5E1', '#A78BFA');
+      drawDesk(ctx, x + 3.0, y + 4.2, z, '#CBD5E1', '#38BDF8');
+      drawDesk(ctx, x + 5.0, y + 4.2, z, '#CBD5E1', '#F472B6');
+      drawPixelEngineer(ctx, x + 4.2, y + 5.5, z, false, t * 0.3);
+    } else if (w.role === 'cco') {
+      // Sub-Dept 1 (Back-Left): Zero-egress audit server wall
+      drawServerRack(ctx, x + 0.7, y + 0.8, z, t, 7);
+      drawServerRack(ctx, x + 1.8, y + 0.8, z, t, 8);
+      // Sub-Dept 2 (Back-Right): Emerald shield audit terminal
+      drawWallScreen(ctx, x + 4.0, y + 0.3, z + 3.2, 2.3, 'x', '#10B981');
+      drawIsoBox(ctx, x + 4.3, y + 1.3, z, 1.4, 1.3, 2.6, '#6EE7B7', '#10B981', '#047857', INK, { specular: '#ECFDF5' });
+      // Sub-Dept 3 (Front): Emerald zero-egress audit workstations
+      drawDesk(ctx, x + 1.0, y + 4.2, z, '#94A3B8', '#10B981');
+      drawDesk(ctx, x + 3.0, y + 4.2, z, '#94A3B8', '#34D399');
+      drawDesk(ctx, x + 5.0, y + 4.2, z, '#94A3B8', '#10B981');
+      drawPixelEngineer(ctx, x + 2.4, y + 5.5, z, false, t * 0.2);
+    } else if (w.role === 'fab') {
+      // Central Cleanroom Fab Atrium: Hero lithography chamber + yellow robot arm + wafer pods
+      drawLithoAndRobot(ctx, x + 2.2, y + 1.2, z, t + 1.2);
+      drawServerRack(ctx, x + 0.7, y + 1.0, z, t, 11);
+      drawDesk(ctx, x + 0.9, y + 4.4, z, '#CBD5E1', '#38BDF8');
+      drawDesk(ctx, x + 4.2, y + 4.4, z, '#CBD5E1', '#10B981');
+      drawPixelEngineer(ctx, x + 2.8, y + 5.2, z, true, t * 0.5);
+    } else {
+      // Front-Left Cleanroom Forge Annex: Server racks + cyan wafer pods
+      drawServerRack(ctx, x + 0.7, y + 0.9, z, t, 14);
+      drawServerRack(ctx, x + 1.8, y + 0.9, z, t, 15);
+      drawIsoBox(ctx, x + 4.0, y + 1.1, z, 1.8, 1.6, 3.8, '#7DD3FC', '#0EA5E9', '#0369A1', INK, { specular: '#E0F2FE' });
+      drawDesk(ctx, x + 1.0, y + 4.4, z, '#94A3B8', '#38BDF8');
+      drawDesk(ctx, x + 3.4, y + 4.4, z, '#94A3B8', '#10B981');
+      drawPixelEngineer(ctx, x + 5.2, y + 5.3, z, false, t * 0.45);
+    }
+  }
+
+  /**
+   * drawIsoGlassRoom — Depth-Sorted Glass Wing (Floor -> Back Glass -> Interior -> Amber Doors -> Front Glass & Steel Posts)
+   */
+  function drawIsoGlassRoom(ctx, w, t) {
+    const gx = w.gx, gy = w.gy, sx = w.sx, sy = w.sy;
+    const hPx = Math.max(7, Math.round(w.h * camZoom));
+
+    // 1. Interior tiled cleanroom floor slab
+    drawIsoBox(ctx, gx, gy, 0, sx, sy, 0.6, w.floorA, '#16202F', '#0F172A', INK, { innerLines: false });
+    // Crisp interior floor tile seams
+    for (let i = 1; i < Math.floor(sx); i += 2) {
+      drawPixelLine(ctx, projX(gx + i, gy), projY(gx + i, gy, 0.6), projX(gx + i, gy + sy), projY(gx + i, gy + sy, 0.6), w.floorB);
+    }
+    for (let j = 1; j < Math.floor(sy); j += 2) {
+      drawPixelLine(ctx, projX(gx, gy + j), projY(gx, gy + j, 0.6), projX(gx + sx, gy + j), projY(gx + sx, gy + j, 0.6), w.floorB);
+    }
+
+    // 2. Back glass walls (NW: N->W, NE: N->E)
+    const xN = projX(gx, gy),           yN = projY(gx, gy, 0.6);
+    const xE = projX(gx + sx, gy),      yE = projY(gx + sx, gy, 0.6);
+    const xS = projX(gx + sx, gy + sy), yS = projY(gx + sx, gy + sy, 0.6);
+    const xW = projX(gx, gy + sy),      yW = projY(gx, gy + sy, 0.6);
+
+    drawGlassPanel(ctx, xN, yN, xW, yW, hPx, 'rgba(56, 189, 248, 0.09)', '#1E293B');
+    drawGlassPanel(ctx, xN, yN, xE, yE, hPx, 'rgba(56, 189, 248, 0.08)', '#1E293B');
+
+    // Back steel corner post (North)
+    pxRect(ctx, xN - 1, yN - hPx - 1, 2, hPx + 2, '#0F172A');
+    pxRect(ctx, xN, yN - hPx, 1, hPx, '#334155');
+
+    // 3. CRISP INTERIOR PIXEL ART (DRAWN STRICTLY BEFORE FRONT GLASS WALLS!)
+    drawWingInterior(ctx, w, t);
+
+    // 4. Front ultra-clear glass walls (SW: W->S, SE: S->E)
+    drawGlassPanel(ctx, xW, yW, xS, yS, hPx, 'rgba(125, 211, 252, 0.11)', '#1E293B');
+    drawGlassPanel(ctx, xS, yS, xE, yE, hPx, 'rgba(125, 211, 252, 0.09)', '#16202F');
+
+    // 5. Warm glowing amber doorways with golden floor spill
+    if (w.doorSide === 'left' || w.doorSide === 'both') {
+      drawDoorway(ctx, gx + sx * 0.42, gy + sy, 'left');
+    }
+    if (w.doorSide === 'right' || w.doorSide === 'both') {
+      drawDoorway(ctx, gx + sx, gy + sy * 0.42, 'right');
+    }
+
+    // 6. Dark gunmetal steel corner posts & crisp 1px outer dark ink outline
+    const posts = [[xW, yW], [xE, yE], [xS, yS]];
+    for (let i = 0; i < posts.length; i++) {
+      const px = posts[i][0], py = posts[i][1];
+      pxRect(ctx, px - 1, py - hPx - 1, 3, hPx + 2, INK);
+      pxRect(ctx, px, py - hPx, 1, hPx, '#475569');
+    }
+    // Top roof cornice perimeter dark ink outline + accent corner pixel
+    drawPixelLine(ctx, xN, yN - hPx - 2, xE, yE - hPx - 2, INK);
+    drawPixelLine(ctx, xE, yE - hPx - 2, xS, yS - hPx - 2, INK);
+    drawPixelLine(ctx, xS, yS - hPx - 2, xW, yW - hPx - 2, INK);
+    drawPixelLine(ctx, xW, yW - hPx - 2, xN, yN - hPx - 2, INK);
+    if (w.accent) {
+      pxRect(ctx, xS, yS - hPx - 1, 1, 1, w.accent);
+      pxRect(ctx, xN, yN - hPx - 1, 1, 1, w.accent);
+    }
+  }
+
+  // =========================================================================
+  // 6. STATIC OBSIDIAN CAMPUS PLATFORM + EMERALD LASER LANES (PRE-BAKED)
+  // =========================================================================
+  function bakeStaticPlatform() {
+    const ctx = staticCtx;
+    ctx.fillStyle = PAL.bg;
+    ctx.fillRect(0, 0, VW, VH);
+
+    const cliffH = 15;
+    const stepH = 6;
+
+    // 1. Stepped lower obsidian foundation plinth (dark beveled cliff base)
+    drawIsoBox(ctx, 0, 0, -cliffH - stepH, GRID_N, GRID_N, stepH, null, '#0D141F', '#080D15', INK, { innerLines: false });
+    // Main obsidian campus slab
+    drawIsoBox(ctx, 0, 0, -cliffH, GRID_N, GRID_N, cliffH, PAL.deckTop, PAL.cliffL, PAL.cliffR, INK, { innerLines: true });
+
+    // Top bevel highlight lip along NW & NE edges
+    drawPixelLine(ctx, projX(0, 0), projY(0, 0, 0) + 1, projX(GRID_N, 0), projY(GRID_N, 0, 0) + 1, PAL.deckLip);
+    drawPixelLine(ctx, projX(0, 0), projY(0, 0, 0) + 1, projX(0, GRID_N), projY(0, GRID_N, 0) + 1, PAL.deckLip);
+
+    // Crisp 1px isometric grid seams (#0E1622) across obsidian diamond top
+    for (let i = 1; i < GRID_N; i++) {
+      drawPixelLine(ctx, projX(i, 0), projY(i, 0, 0), projX(i, GRID_N), projY(i, GRID_N, 0), PAL.deckGrid);
+      drawPixelLine(ctx, projX(0, i), projY(0, i, 0), projX(GRID_N, i), projY(GRID_N, i, 0), PAL.deckGrid);
+    }
+
+    // 2. Multi-Layer Glowing Emerald Floor Laser Lanes (#064E3B / #10B981 / #A7F3D0)
+    const lanes = [
+      // Main monorail avenues (x & y = 9.2)
+      { x0: 0.6, y0: 9.2,  x1: 27.4, y1: 9.2  },
+      { x0: 9.2, y0: 0.6,  x1: 9.2,  y1: 27.4 },
+      // Secondary avenues bordering the front vault (x & y = 18.5)
+      { x0: 0.6,  y0: 18.5, x1: 27.4, y1: 18.5 },
+      { x0: 18.5, y0: 0.6,  x1: 18.5, y1: 27.4 },
+      // Outer cleanroom perimeter laser lanes
+      { x0: 0.5,  y0: 27.3, x1: 18.5, y1: 27.3 },
+      { x0: 27.3, y0: 0.5,  x1: 27.3, y1: 18.5 }
+    ];
+
+    // Outer emerald pixel halo
+    for (const l of lanes) {
+      const ax = projX(l.x0, l.y0), ay = projY(l.x0, l.y0, 0);
+      const bx = projX(l.x1, l.y1), by = projY(l.x1, l.y1, 0);
+      drawPixelLine(ctx, ax, ay - 1, bx, by - 1, PAL.laserHalo);
+      drawPixelLine(ctx, ax, ay + 1, bx, by + 1, PAL.laserHalo);
+      drawPixelLine(ctx, ax, ay, bx, by, PAL.laserMid);
+    }
+    // Crisp 1px bright emerald core + glowing intersection nodes
+    const nodes = [[9.2, 9.2], [9.2, 18.5], [18.5, 9.2], [18.5, 18.5], [9.2, 27.3], [27.3, 9.2]];
+    for (const n of nodes) {
+      const nx = projX(n[0], n[1]), ny = projY(n[0], n[1], 0);
+      pxRect(ctx, nx - 2, ny - 1, 5, 3, PAL.laserMid);
+      pxRect(ctx, nx - 1, ny, 3, 1, PAL.laserCore);
+    }
+
+    // Subtle recessed pipe trim along outer obsidian cliff edges
+    for (let i = 2; i < 18; i += 3) {
+      const lx = projX(i, GRID_N), ly = projY(i, GRID_N, -7);
+      pxRect(ctx, lx, ly, 2, 1, '#1E3A5F');
+      const rx = projX(GRID_N, i), ry = projY(GRID_N, i, -7);
+      pxRect(ctx, rx, ry, 2, 1, '#162C46');
+    }
+
+    staticDirty = false;
+  }
+
+  // =========================================================================
+  // 7. ELEVATED STEEL MONORAIL VIADUCT & CENTRAL DIAMOND CROSS-JUNCTION
+  // =========================================================================
+  function drawMonorailPillars(ctx) {
+    const pts = [
+      [1.8, 9.2], [6.2, 9.2], [12.2, 9.2], [16.8, 9.2], [22.0, 9.2], [26.4, 9.2],
+      [9.2, 1.8], [9.2, 6.2], [9.2, 12.2], [9.2, 16.8], [9.2, 22.0], [9.2, 26.4]
+    ];
+    for (const p of pts) {
+      drawIsoBox(ctx, p[0] - 0.16, p[1] - 0.16, 0, 0.32, 0.32, 13.5, '#334155', '#1E293B', '#0F172A', INK, { innerLines: false });
+    }
+  }
+
+  function drawMonorailViaduct(ctx, t) {
+    const z = 13.5;
+    // Track A along gy=9.2 (gx: 0.6..27.4)
+    drawIsoBox(ctx, 0.6, 8.75, z, 26.8, 0.9, 1.1, '#334155', '#1E293B', '#0F172A', INK, { innerLines: false });
+    // Track B along gx=9.2 (gy: 0.6..27.4)
+    drawIsoBox(ctx, 8.75, 0.6, z, 0.9, 26.8, 1.1, '#334155', '#1E293B', '#0F172A', INK, { innerLines: false });
+
+    // Glowing guide rails on top of steel beams
+    drawPixelLine(ctx, projX(0.8, 9.2), projY(0.8, 9.2, z + 1.1), projX(27.2, 9.2), projY(27.2, 9.2, z + 1.1), '#64748B');
+    drawPixelLine(ctx, projX(9.2, 0.8), projY(9.2, 0.8, z + 1.1), projX(9.2, 27.2), projY(9.2, 27.2, z + 1.1), '#64748B');
+
+    // Iconic Central Diamond Cross-Junction at (9.2, 9.2)
+    drawIsoBox(ctx, 7.9, 7.9, z - 0.2, 2.6, 2.6, 1.5, '#3B4C66', '#243144', '#16202F', INK, { specular: '#94A3B8' });
+    // Inner glowing cyan junction diamond
+    fillIsoFaceTop(ctx, 8.45, 8.45, z + 1.35, 1.5, 1.5, '#0F172A');
+    const jx = projX(9.2, 9.2), jy = projY(9.2, 9.2, z + 1.4);
+    pxRect(ctx, jx - 2, jy, 4, 1, '#38BDF8');
+    pxRect(ctx, jx - 1, jy - 1, 2, 3, '#38BDF8');
+    pxRect(ctx, jx, jy, 1, 1, '#E0F2FE');
+
+    // Animated Glowing Amber & Cyan Pixel Train Pods
+    const zTrain = z + 1.2;
+    const sortedTrains = TRAINS.map(tr => {
+      const span = 25.0;
+      const raw = ((t * tr.speed * tr.dir + tr.offset) % span + span) % span;
+      const pos = 1.4 + raw;
+      const gx = tr.axis === 'x' ? pos : tr.fixed;
+      const gy = tr.axis === 'x' ? tr.fixed : pos;
+      return { tr, gx, gy, depth: gx + gy };
+    }).sort((a, b) => a.depth - b.depth);
+
+    for (const item of sortedTrains) {
+      const { tr, gx, gy } = item;
+      const isAmber = tr.color === 'amber';
+      const cTop = isAmber ? '#FDE68A' : '#BAE6FD';
+      const cL   = isAmber ? '#F59E0B' : '#38BDF8';
+      const cR   = isAmber ? '#B45309' : '#0284C7';
+      const win  = isAmber ? '#FFFBEB' : '#E0F2FE';
+
+      // 2-car articulated glowing pixel shuttle
+      for (let car = 0; car < 2; car++) {
+        const off = (car - 0.5) * 1.15;
+        const cgx = tr.axis === 'x' ? gx + off : gx;
+        const cgy = tr.axis === 'x' ? gy : gy + off;
+        if (cgx < 1.0 || cgx > 27.0 || cgy < 1.0 || cgy > 27.0) continue;
+        const sx = tr.axis === 'x' ? 0.95 : 0.62;
+        const sy = tr.axis === 'x' ? 0.62 : 0.95;
+        drawIsoBox(ctx, cgx - sx * 0.5, cgy - sy * 0.5, zTrain, sx, sy, 1.8, cTop, cL, cR, INK, { innerLines: false });
+        // Bright pixel cabin window streak
+        const wx = projX(cgx, cgy), wy = projY(cgx, cgy, zTrain + 1.0);
+        pxRect(ctx, wx - 1, wy, 3, 1, win);
+      }
+    }
+  }
+
+  // =========================================================================
+  // 8. DRAMATIC FRONT-CORNER CUTAWAY 9-SILO CYLINDRICAL MEMORY VAULT
+  // =========================================================================
+  function drawCutawayVault(ctx, t) {
+    const a = VAULT_MIN, b = VAULT_MAX, d = VAULT_DEPTH;
+
+    // 1. Carve out subterranean cavity backdrop
+    fillQuadPx(
+      ctx,
+      projX(a, a), projY(a, a, 0),
+      projX(b, a), projY(b, a, 0),
+      projX(b, b), projY(b, b, 0),
+      projX(a, b), projY(a, b, 0),
+      '#090F17'
+    );
+
+    // 2. Terraced Subterranean Retaining Walls (NW wall at gx=a, NE wall at gy=a)
+    // Back-Left Wall (gx = a, gy: a -> b, z: 0 -> d)
+    fillQuadPx(
+      ctx,
+      projX(a, a), projY(a, a, 0),
+      projX(a, b), projY(a, b, 0),
+      projX(a, b), projY(a, b, d),
+      projX(a, a), projY(a, a, d),
+      PAL.vaultWallR
+    );
+    // Back-Right Wall (gy = a, gx: a -> b, z: 0 -> d)
+    fillQuadPx(
+      ctx,
+      projX(a, a), projY(a, a, 0),
+      projX(b, a), projY(b, a, 0),
+      projX(b, a), projY(b, a, d),
+      projX(a, a), projY(a, a, d),
+      PAL.vaultWallL
+    );
+
+    // Terraced structural ledges & recessed glowing data conduits on both retaining walls
+    for (const lz of [-5, -11, -17]) {
+      drawPixelLine(ctx, projX(a, a), projY(a, a, lz), projX(a, b), projY(a, b, lz), PAL.vaultLedge);
+      drawPixelLine(ctx, projX(a, a), projY(a, a, lz), projX(b, a), projY(b, a, lz), '#334155');
+      drawPixelLine(ctx, projX(a, a), projY(a, a, lz) + 1, projX(a, b), projY(a, b, lz) + 1, INK);
+      drawPixelLine(ctx, projX(a, a), projY(a, a, lz) + 1, projX(b, a), projY(b, a, lz) + 1, INK);
+    }
+    // Tiny blinking server bay LEDs embedded inside the retaining walls
+    for (let k = 0; k < 5; k++) {
+      const p = a + 1.0 + k * 1.5;
+      const blink1 = ((Math.floor(t * 3 + k)) % 2) === 0;
+      pxRect(ctx, projX(a, p), projY(a, p, -8), 2, 1, blink1 ? '#38BDF8' : '#10B981');
+      pxRect(ctx, projX(p, a), projY(p, a, -8), 2, 1, blink1 ? '#10B981' : '#F59E0B');
+      pxRect(ctx, projX(a, p), projY(a, p, -14), 2, 1, '#0EA5E9');
+      pxRect(ctx, projX(p, a), projY(p, a, -14), 2, 1, '#34D399');
+    }
+
+    // Subterranean Vault Floor (z = d) with crisp dark tile seams & emerald trim
+    fillIsoFaceTop(ctx, a, a, d, b - a, b - a, PAL.vaultFloor);
+    for (let g = a + 1.4; g < b; g += 1.4) {
+      drawPixelLine(ctx, projX(g, a), projY(g, a, d), projX(g, b), projY(g, b, d), '#162334');
+      drawPixelLine(ctx, projX(a, g), projY(a, g, d), projX(b, g), projY(b, g, d), '#162334');
+    }
+    // Vault vertical corner ink seam
+    drawPixelLine(ctx, projX(a, a), projY(a, a, 0), projX(a, a), projY(a, a, d), INK);
+    // Crisp top bevel edges framing the carved cutaway
+    drawPixelLine(ctx, projX(a, a), projY(a, a, 0), projX(a, b), projY(a, b, 0), '#475569');
+    drawPixelLine(ctx, projX(a, a), projY(a, a, 0), projX(b, a), projY(b, a, 0), '#475569');
+
+    // 3. 6 Animated Glowing Pixel-Stepped Data Waterfalls cascading down into the silos
+    for (const wf of WATERFALLS) {
+      drawPixelWaterfall(ctx, wf, t);
+    }
+
+    // 4. Depth-Sorted 9 Horizontally-Striped Cylindrical Pixel Silos + Segmented Subterranean Steel Catwalks
+    const vaultItems = [];
+    for (const s of SILOS) {
+      vaultItems.push({ kind: 'silo', depth: s.gx + s.gy, s });
+    }
+    // Segmented steel catwalk bridges between silo rows so depth-sorting never bisects silos
+    const cwCoords = [22.2, 24.6];
+    const segStarts = [a + 0.35, 22.2, 24.6];
+    const segLens = [2.0, 2.4, 2.55];
+    for (const c of cwCoords) {
+      for (let i = 0; i < segStarts.length; i++) {
+        const p0 = segStarts[i], len = segLens[i];
+        vaultItems.push({ kind: 'catX', depth: (p0 + len * 0.5) + c, p0, len, fixed: c });
+        vaultItems.push({ kind: 'catY', depth: c + (p0 + len * 0.5), p0, len, fixed: c });
+      }
+    }
+    vaultItems.sort((u, v) => u.depth - v.depth);
+
+    for (const item of vaultItems) {
+      if (item.kind === 'silo') {
+        const s = item.s;
+        drawIsoCylinder(ctx, s.gx, s.gy, d, 0.66, 13.5, s.pal, t, s.phase);
+      } else if (item.kind === 'catX') {
+        drawIsoBox(ctx, item.p0, item.fixed - 0.18, d + 4.8, item.len, 0.36, 0.75, '#475569', '#334155', '#1E293B', INK, { innerLines: false });
+        drawPixelLine(ctx, projX(item.p0, item.fixed), projY(item.p0, item.fixed, d + 6.0), projX(item.p0 + item.len, item.fixed), projY(item.p0 + item.len, item.fixed, d + 6.0), '#64748B');
+      } else {
+        drawIsoBox(ctx, item.fixed - 0.18, item.p0, d + 4.8, 0.36, item.len, 0.75, '#475569', '#334155', '#1E293B', INK, { innerLines: false });
+        drawPixelLine(ctx, projX(item.fixed, item.p0), projY(item.fixed, item.p0, d + 6.0), projX(item.fixed, item.p0 + item.len), projY(item.fixed, item.p0 + item.len, d + 6.0), '#64748B');
+      }
+    }
+
+    // 5. Front-Corner Cutaway Beveled Rim Frame (enclosing the bottom apex cleanly)
+    const rimZ = d - 2;
+    drawPixelLine(ctx, projX(a, b), projY(a, b, d), projX(b, b), projY(b, b, d), '#2D3F59');
+    drawPixelLine(ctx, projX(b, b), projY(b, b, d), projX(b, a), projY(b, a, d), '#2D3F59');
+    drawPixelLine(ctx, projX(a, b), projY(a, b, rimZ), projX(b, b), projY(b, b, rimZ), INK);
+    drawPixelLine(ctx, projX(b, b), projY(b, b, rimZ), projX(b, a), projY(b, a, rimZ), INK);
+    // Bright emerald/cyan corner accent nodes on cutaway lips
+    pxRect(ctx, projX(a, b) - 1, projY(a, b, 0) - 1, 3, 2, PAL.laserMid);
+    pxRect(ctx, projX(b, a) - 1, projY(b, a, 0) - 1, 3, 2, PAL.laserMid);
+    pxRect(ctx, projX(b, b) - 1, projY(b, b, d) - 1, 3, 2, '#F59E0B');
+  }
+
+  // =========================================================================
+  // 9. ANIMATED EMERALD FLOOR DATA PULSES
+  // =========================================================================
+  function drawLaserPulses(ctx, t) {
+    for (let i = 0; i < 14; i++) {
+      const p = ((t * (2.6 + (i % 3) * 0.6) + i * 3.1) % 25.5) + 1.0;
+      let gx, gy;
+      if (i % 4 === 0) { gx = p; gy = 9.2; }
+      else if (i % 4 === 1) { gx = 9.2; gy = p; }
+      else if (i % 4 === 2) { gx = Math.min(18.5, p); gy = 18.5; }
+      else { gx = 18.5; gy = Math.min(18.5, p); }
+      const sx = projX(gx, gy), sy = projY(gx, gy, 0);
+      pxRect(ctx, sx - 1, sy, 3, 1, PAL.laserCore);
+    }
+  }
+
+  // =========================================================================
+  // 10. CRISP NATIVE-DPR HUD CALLOUT TAGS (ZERO OVERLAP DESKTOP & IPHONE)
+  // =========================================================================
+  function drawPillTag(ctx, x, y, text, accent, isSmall) {
+    const fontSize = isSmall ? 9 : 11;
+    ctx.font = `700 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+    const tw = ctx.measureText(text).width;
+    const padX = isSmall ? 5 : 7;
+    const dotW = isSmall ? 5 : 6;
+    const w = Math.ceil(tw + padX * 2 + dotW + 4);
+    const h = isSmall ? 16 : 19;
+
+    // Clamp cleanly inside viewport so tags NEVER clip off-screen
+    const clampedX = Math.max(w * 0.5 + 6, Math.min(cssW - w * 0.5 - 6, x));
+    const clampedY = Math.max(h * 0.5 + 38, Math.min(cssH - h * 0.5 - 56, y));
+    const rx = Math.round(clampedX - w * 0.5);
+    const ry = Math.round(clampedY - h * 0.5);
+
+    ctx.fillStyle = 'rgba(10, 16, 25, 0.88)';
+    ctx.fillRect(rx, ry, w, h);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(rx + 0.5, ry + 0.5, w - 1, h - 1);
+
+    // Accent square pixel dot
+    ctx.fillStyle = accent;
+    ctx.fillRect(rx + padX - 1, Math.round(clampedY - 2.5), 5, 5);
+
+    // Label text
+    ctx.fillStyle = '#F1F5F9';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, rx + padX + dotW + 2, Math.round(clampedY) + 0.5);
+  }
+
+  function renderHudLabels() {
+    hudCtx.clearRect(0, 0, cssW, cssH);
+    const isMobile = cssW < 560;
+
+    // 6 C-Suite Wing Tags positioned cleanly above each wing's upper-back roof peak
+    for (const w of WINGS) {
+      if (!w.label) continue;
+      const lx = projHudX(w.gx + w.sx * 0.32, w.gy + w.sy * 0.32);
+      const ly = projHudY(w.gx + w.sx * 0.32, w.gy + w.sy * 0.32, w.h + (isMobile ? 7.5 : 6.2));
+      drawPillTag(hudCtx, lx, ly, w.label, w.accent, isMobile);
+    }
+
+    // Tier 1 / Tier 2 / Tier 3 Vault Tags flanking the cutaway vault (zero overlap!)
+    const t1x = projHudX(18.6, 22.8) - (isMobile ? 22 : 34);
+    const t1y = projHudY(18.6, 22.8, -5);
+    drawPillTag(hudCtx, t1x, t1y, 'Tier 1', PAL.tier1.label, isMobile);
+
+    const t2x = projHudX(23.0, 18.6) + (isMobile ? 24 : 36);
+    const t2y = projHudY(23.0, 18.6, -5);
+    drawPillTag(hudCtx, t2x, t2y, 'Tier 2', PAL.tier2.label, isMobile);
+
+    const t3x = projHudX(27.8, 27.8);
+    const t3y = projHudY(27.8, 27.8, VAULT_DEPTH - (isMobile ? 8 : 7));
+    drawPillTag(hudCtx, t3x, t3y, 'Tier 3', PAL.tier3.label, isMobile);
+  }
+
+  // =========================================================================
+  // 11. MAIN DEPTH-SORTED RENDER FRAME (LOCKED 60 FPS)
+  // =========================================================================
+  function renderFrame(t) {
+    if (staticDirty) bakeStaticPlatform();
+
+    // Pass 1: Blit pre-baked obsidian diamond platform + tiled seams + emerald lanes
+    isoCtx.drawImage(staticCanvas, 0, 0);
+
+    // Animated emerald floor data pulses
+    drawLaserPulses(isoCtx, t);
+
+    // Monorail steel support pillars (underneath elevated viaduct)
+    drawMonorailPillars(isoCtx);
+
+    // Pass 2: Depth-sort all 8 Glass Wings + 20 Bunny-Suit Engineers + 8 AGV Carts
+    const actors = [];
+
+    for (const w of WINGS) {
+      actors.push({ kind: 'wing', depth: (w.gx + w.sx * 0.5) + (w.gy + w.sy * 0.5), w });
+    }
+
+    for (const e of ENGINEERS) {
+      const span = e.max - e.min;
+      const cycle = ((t * e.speed + e.offset) % (span * 2) + span * 2) % (span * 2);
+      const pos = cycle <= span ? (e.min + cycle) : (e.max - (cycle - span));
+      const gx = e.axis === 'x' ? pos : e.fixed;
+      const gy = e.axis === 'x' ? e.fixed : pos;
+      actors.push({ kind: 'eng', depth: gx + gy, gx, gy, yellow: e.yellow, phase: t * e.speed + e.offset });
+    }
+
+    for (const a of AGVS) {
+      const span = a.max - a.min;
+      const cycle = ((t * a.speed + a.offset) % (span * 2) + span * 2) % (span * 2);
+      const dir = cycle <= span ? 1 : -1;
+      const pos = dir > 0 ? (a.min + cycle) : (a.max - (cycle - span));
+      const gx = a.axis === 'x' ? pos : a.fixed;
+      const gy = a.axis === 'x' ? a.fixed : pos;
+      actors.push({ kind: 'agv', depth: gx + gy, gx, gy, axis: a.axis, dir, payload: a.payload });
+    }
+
+    actors.sort((u, v) => u.depth - v.depth);
+
+    for (let i = 0; i < actors.length; i++) {
+      const a = actors[i];
+      if (a.kind === 'wing') {
+        drawIsoGlassRoom(isoCtx, a.w, t);
+      } else if (a.kind === 'eng') {
+        drawPixelEngineer(isoCtx, a.gx, a.gy, 0.2, a.yellow, a.phase);
+      } else {
+        drawAGV(isoCtx, a.gx, a.gy, 0.1, a.axis, a.dir, a.payload, t);
+      }
+    }
+
+    // Pass 3: Elevated Steel Monorail Viaduct, Central Diamond Cross-Junction & Train Pods
+    drawMonorailViaduct(isoCtx, t);
+
+    // Pass 4: Dramatic Front-Corner Cutaway 9-Silo Cylindrical Pixel Memory Vault
+    drawCutawayVault(isoCtx, t);
+
+    // Pass 5: Native-DPR Non-Overlapping Labels
+    renderHudLabels();
+  }
+
+  // =========================================================================
+  // 12. INTERACTION: PAN, WHEEL ZOOM, PINCH-ZOOM & TIMELINE SCRUBBER
+  // =========================================================================
+  const pointers = new Map();
+  let dragStartX = 0, dragStartY = 0, startCamX = 0, startCamY = 0;
+  let pinchStartDist = 0, pinchStartZoom = 1, pinchMidX = 0, pinchMidY = 0;
+
+  function clampCamera() {
+    camZoom = Math.max(0.42, Math.min(2.4, camZoom));
+    const maxPanX = VW * 0.85 * camZoom;
+    const maxPanY = VH * 0.85 * camZoom;
+    camX = Math.round(Math.max(baseX - maxPanX, Math.min(baseX + maxPanX, camX)));
+    camY = Math.round(Math.max(baseY - maxPanY, Math.min(baseY + maxPanY, camY)));
+    staticDirty = true;
+  }
+
+  function zoomAt(clientX, clientY, newZoom) {
+    const clamped = Math.max(0.42, Math.min(2.4, newZoom));
+    const vx = (clientX / cssW) * VW;
+    const vy = (clientY / cssH) * VH;
+    const ratio = clamped / camZoom;
+    camX = vx - (vx - camX) * ratio;
+    camY = vy - (vy - camY) * ratio;
+    camZoom = clamped;
+    clampCamera();
+  }
+
+  isoCanvas.addEventListener('pointerdown', (e) => {
+    isoCanvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 1) {
+      isoCanvas.classList.add('dragging');
+      dragStartX = e.clientX; dragStartY = e.clientY;
+      startCamX = camX; startCamY = camY;
+    } else if (pointers.size === 2) {
+      const pts = Array.from(pointers.values());
+      pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
+      pinchStartZoom = camZoom;
+      pinchMidX = (pts[0].x + pts[1].x) * 0.5;
+      pinchMidY = (pts[0].y + pts[1].y) * 0.5;
+    }
+  });
+
+  isoCanvas.addEventListener('pointermove', (e) => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 1) {
+      const dx = ((e.clientX - dragStartX) / cssW) * VW;
+      const dy = ((e.clientY - dragStartY) / cssH) * VH;
+      camX = startCamX + dx;
+      camY = startCamY + dy;
+      clampCamera();
+    } else if (pointers.size === 2) {
+      const pts = Array.from(pointers.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
+      zoomAt(pinchMidX, pinchMidY, pinchStartZoom * (dist / pinchStartDist));
+    }
+  });
+
+  function releasePointer(e) {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinchStartDist = 0;
+    if (pointers.size === 0) isoCanvas.classList.remove('dragging');
+    if (pointers.size === 1) {
+      const p = Array.from(pointers.values())[0];
+      dragStartX = p.x; dragStartY = p.y;
+      startCamX = camX; startCamY = camY;
+    }
+  }
+  isoCanvas.addEventListener('pointerup', releasePointer);
+  isoCanvas.addEventListener('pointercancel', releasePointer);
+
+  isoCanvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.12 : 0.89;
+    zoomAt(e.clientX, e.clientY, camZoom * factor);
+  }, { passive: false });
+
+  // Scrubber UI wiring
+  const playBtn = document.getElementById('playBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const scrubTrack = document.getElementById('scrubTrack');
+  const trackFill = document.getElementById('trackFill');
+  const trackKnob = document.getElementById('trackKnob');
+  const trackTicks = document.getElementById('trackTicks');
+  const timePhase = document.getElementById('timePhase');
+  const timeClock = document.getElementById('timeClock');
+  const fpsReadout = document.getElementById('fpsReadout');
+
+  for (let i = 0; i <= 24; i++) {
+    const sp = document.createElement('span');
+    if (i % 6 === 0) sp.className = 'major';
+    trackTicks.appendChild(sp);
+  }
+
+  const PHASES = ['GENESIS', 'CLEANROOM', 'MONORAIL', 'VAULT SYNC', 'LIVE'];
+  function updateScrubberUI() {
+    const pct = (((simTime % TIMELINE_SPAN) + TIMELINE_SPAN) % TIMELINE_SPAN) / TIMELINE_SPAN;
+    const pStr = (pct * 100).toFixed(2) + '%';
+    trackFill.style.width = pStr;
+    trackKnob.style.left = pStr;
+    scrubTrack.setAttribute('aria-valuenow', String(Math.round(pct * 100)));
+
+    const phaseIdx = Math.min(PHASES.length - 1, Math.floor(pct * PHASES.length));
+    timePhase.textContent = PHASES[phaseIdx];
+    const mins = Math.floor(pct * 24);
+    const secs = ((pct * 24 - mins) * 60).toFixed(1).padStart(4, '0');
+    timeClock.textContent = `T+${String(mins).padStart(2, '0')}:${secs}`;
+  }
+
+  playBtn.addEventListener('click', () => {
+    playing = !playing;
+    playBtn.innerHTML = playing ? '&#10074;&#10074;' : '&#9654;';
+  });
+
+  resetBtn.addEventListener('click', () => {
+    camZoom = baseZoom; camX = baseX; camY = baseY;
+    staticDirty = true;
+  });
+
+  let scrubbing = false;
+  function scrubFromClientX(clientX) {
+    const rect = scrubTrack.getBoundingClientRect();
+    const pct = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+    simTime = pct * TIMELINE_SPAN;
+    updateScrubberUI();
+  }
+  scrubTrack.addEventListener('pointerdown', (e) => {
+    scrubbing = true;
+    scrubTrack.setPointerCapture(e.pointerId);
+    scrubFromClientX(e.clientX);
+  });
+  scrubTrack.addEventListener('pointermove', (e) => {
+    if (scrubbing) scrubFromClientX(e.clientX);
+  });
+  scrubTrack.addEventListener('pointerup', () => { scrubbing = false; });
+  scrubTrack.addEventListener('pointercancel', () => { scrubbing = false; });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'r' || e.key === 'R') {
+      camZoom = baseZoom; camX = baseX; camY = baseY; staticDirty = true;
+    } else if (e.key === ' ') {
+      e.preventDefault();
+      playing = !playing;
+      playBtn.innerHTML = playing ? '&#10074;&#10074;' : '&#9654;';
+    }
+  });
+
+  window.addEventListener('resize', computeAutoFit);
+  computeAutoFit();
+  updateScrubberUI();
+
+  // =========================================================================
+  // 13. LOCKED 60 FPS ANIMATION LOOP
+  // =========================================================================
+  let lastTs = performance.now();
+  let fpsFrames = 0, fpsTimer = lastTs;
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTs) * 0.001);
+    lastTs = now;
+    if (playing && !scrubbing) {
+      simTime = (simTime + dt) % TIMELINE_SPAN;
+      updateScrubberUI();
+    }
+
+    renderFrame(simTime);
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
