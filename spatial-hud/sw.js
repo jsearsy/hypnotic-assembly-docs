@@ -1,5 +1,5 @@
 /* HarnessKit Cutaway Campus HUD — Strict Cache-First Same-Origin Service Worker */
-const CACHE_NAME = 'spatial-hud-v3';
+const CACHE_NAME = 'spatial-hud-v4';
 const APP_SHELL = [
   './',
   './index.html',
