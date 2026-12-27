@@ -1,5 +1,5 @@
-/* HarnessKit Spatial 3D HUD — Strict Cache-First Same-Origin Service Worker */
-const CACHE_NAME = 'spatial-hud-pwa-v1';
+/* HarnessKit Cutaway Campus HUD — Strict Cache-First Same-Origin Service Worker */
+const CACHE_NAME = 'spatial-hud-v3';
 const APP_SHELL = [
   './',
   './index.html',

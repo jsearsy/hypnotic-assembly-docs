@@ -1,13 +1,13 @@
 {
-  "name": "HarnessKit Spatial 3D HUD",
-  "short_name": "Spatial HUD",
-  "description": "Zero-egress interactive isometric 3D spatial HUD & time-series flight recorder (Acme Cloud Demo).",
+  "name": "HarnessKit Cutaway Campus HUD",
+  "short_name": "Cutaway HUD",
+  "description": "Zero-egress vertical architectural cutaway HUD & time-series flight recorder (Acme Cloud Demo).",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0b1019",
-  "theme_color": "#0b1019",
+  "background_color": "#F4F7FB",
+  "theme_color": "#F4F7FB",
   "icons": [
     {
       "src": "./icon.svg",
