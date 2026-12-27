@@ -1,0 +1,19 @@
+{
+  "name": "HarnessKit Spatial 3D HUD",
+  "short_name": "Spatial HUD",
+  "description": "Zero-egress interactive isometric 3D spatial HUD & time-series flight recorder (Acme Cloud Demo).",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1019",
+  "theme_color": "#0b1019",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
