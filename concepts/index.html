@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none';" />
+  <title>Spatial HUD Concept Gallery (All Designs)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #070b14; color: #f1f5f9;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif;
+      padding: max(16px, env(safe-area-inset-top)) 14px max(28px, env(safe-area-inset-bottom));
+      line-height: 1.45;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+    h1 { font-size: 20px; font-weight: 700; }
+    .sub { color: #94a3b8; font-size: 13px; margin-top: 4px; }
+    .card {
+      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .card.highlight { border-color: rgba(56, 189, 248, 0.55); box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25); }
+    .badge {
+      display: inline-block; width: fit-content; font-size: 11px; font-weight: 700;
+      padding: 4px 10px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4);
+    }
+    img { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid rgba(255,255,255,0.08); }
+    h2 { font-size: 16px; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>All Spatial HUD Concept Designs (Mobile-Viewable HTTPS)</h1>
+      <p class="sub">Every concept render we created — tap any design number back in chat to confirm which exact one we build!</p>
+    </header>
+
+    <section class="card highlight">
+      <span class="badge">#1 · DIRECTION D — VERTICAL CUTAWAY CAMPUS BUILDING</span>
+      <h2>SimTower / Architectural Cutaway Cross-Section (Roof Skybridge, 6 Multi-Room Sub-Harness Wings, Glass Elevators &amp; 3-Tier Underground Vault)</h2>
+      <img src="./direction_d_vertical_cutaway.jpg" alt="Direction D Vertical Cutaway Campus Building" />
+    </section>
+
+    <section class="card">
+      <span class="badge">#2 · DIRECTION C — ISOMETRIC MICROPIXEL MEGA-CAMPUS</span>
+      <h2>Isometric Diamond Micropixel Campus + Front-Corner Cutaway 9-Silo Vault</h2>
+      <img src="./direction_c_micropixel_campus.jpg" alt="Direction C Isometric Micropixel Mega-Campus" />
+    </section>
+
+    <section class="card">
+      <span class="badge">#3 · DIRECTION E — SILICON WAFER MICROCHIP CITY</span>
+      <h2>6 Frosted-Glass Macro-Die Sectors + Central 3-Layer Crystal HBM Memory Cube</h2>
+      <img src="./direction_e_silicon_wafer.jpg" alt="Direction E Silicon Wafer City" />
+    </section>
+
+    <section class="card">
+      <span class="badge">#4 · DIRECTION B — HIGH-SCALE ARCHITECTURAL GLASS HALL</span>
+      <h2>3-Story Glass C-Suite Towers + Cathedral Trusses + Crystal Sub-Floor Atrium</h2>
+      <img src="./direction_b_glass_hall.jpg" alt="Direction B High-Scale Architectural Glass Hall" />
+    </section>
+
+    <section class="card">
+      <span class="badge">#5 · DIRECTION A — COMPACT ISOMETRIC MICROPIXEL FAB</span>
+      <h2>Isometric Micropixel Clean Room + Front Sub-Floor Cutaway</h2>
+      <img src="./direction_a_compact_pixel.jpg" alt="Direction A Compact Micropixel Fab" />
+    </section>
+
+    <section class="card">
+      <span class="badge">#6 · ROUND 1 &amp; 2 — UNIFIED SPATIAL CAMPUS (DESKTOP &amp; MOBILE)</span>
+      <h2>Original Round 1 &amp; 2 Glass Campus + Stacked Memory Vault Rings</h2>
+      <img src="./round1_obsidian_campus.jpg" alt="Round 1 Obsidian Campus" />
+      <img src="./round2_mobile_obsidian.jpg" alt="Round 2 Mobile Obsidian" />
+    </section>
+  </div>
+</body>
+</html>
