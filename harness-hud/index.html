@@ -1092,8 +1092,8 @@
       <div class="brand">
         <img src="./icon-192.png" alt="HarnessKit HUD Icon" />
         <div>
-          <h1>HarnessKit HUD</h1>
-          <div class="sub">Zero-Egress Desktop PWA · Agent Harnesses, Sub-Harness Walls &amp; 3-Tier Memory</div>
+          <h1 id="hudBrandTitle">HarnessKit HUD</h1>
+          <div class="sub" id="hudWorkspaceSub">Acme Cloud Demo · Zero-Egress Desktop PWA · Agent Harnesses, Sub-Harness Walls &amp; 3-Tier Memory</div>
         </div>
       </div>
       <div class="top-actions">
@@ -1111,7 +1111,7 @@
         <div>
           <span class="pill accent">10-Second Zero-Egress Setup</span>
           <h2>Connect Your Own Repo in 10 Seconds</h2>
-          <div class="muted">You're viewing the fictional <strong>Acme Cloud Demo</strong>. Nothing in this app ever leaves your browser—choose how to load your own <code>.harness/</code> data privately:</div>
+          <div class="muted" id="onboardingLead">You're viewing the fictional <strong>Acme Cloud Demo</strong>. Nothing in this app ever leaves your browser—choose how to load your own <code>.harness/</code> data privately:</div>
         </div>
         <button id="dismissOnboardingBtn" class="btn small" title="Hide this setup guide (reopen anytime via Connect Your Repo in the header)">✕ Dismiss</button>
       </div>
@@ -1161,7 +1161,7 @@
     <section class="source-panel">
       <div class="source-header">
         <div class="mode-tabs" role="tablist" aria-label="Data Source Mode">
-          <button class="mode-btn active" data-mode="demo">Mode 3: Acme Cloud Demo Snapshot</button>
+          <button id="demoModeTabBtn" class="mode-btn active" data-mode="demo">Mode 3: Acme Cloud Demo Snapshot</button>
           <button class="mode-btn" data-mode="local">Mode 1: Local .harness/ Folder</button>
           <button class="mode-btn" data-mode="github">Mode 2: GitHub Repo Live Sync</button>
         </div>
@@ -1179,8 +1179,14 @@
 
       <!-- Mode 3: Built-in Demo Controls -->
       <div id="modePanel-demo" class="source-controls">
-        <span class="muted">Pre-loaded with fictional <strong>Acme Cloud Demo</strong> (<code>acme-corp/platform-monorepo</code>) Level 7 state (<code>Acme Core API v3.4.0</code>, <code>Acme Edge Gateway v2.1.0</code>, <code>Acme Policy Engine v1.8.0</code>, 5 sub-harnesses, 5 failure gates).</span>
+        <span id="demoBannerText" class="muted">Pre-loaded with fictional <strong>Acme Cloud Demo</strong> (<code>acme-corp/platform-monorepo</code>) Level 7 state (<code>Acme Core API v3.4.0</code>, <code>Acme Edge Gateway v2.1.0</code>, <code>Acme Policy Engine v1.8.0</code>, 5 sub-harnesses, 5 failure gates).</span>
         <button id="resetDemoBtn" class="btn small">Reset Demo Snapshot</button>
+      </div>
+
+      <!-- Imported JSON Snapshot Active Panel -->
+      <div id="modePanel-import" class="source-controls hidden">
+        <span id="importBannerText" class="muted">Viewing imported JSON snapshot locally (0 bytes egress).</span>
+        <button id="returnDemoFromImportBtn" class="btn small">Load Built-in Demo</button>
       </div>
 
       <!-- Mode 1: Local Folder Picker Controls -->
@@ -1304,8 +1310,8 @@
         <a href="https://github.com/jsearsy/harnesskit" target="_blank" rel="noopener">GitHub: jsearsy/harnesskit</a>
       </div>
       <div>
-        Need <strong>multi-repo rollup &amp; SOC 2 PDF/JSON compliance export</strong>?
-        <a href="https://buy.stripe.com/eVq6oJ9lQ7rhdKB4NVdfG02" target="_blank" rel="noopener">HarnessKit Enterprise Pack ($49 One-Time) →</a>
+        <strong>HarnessKit Core is $0 MIT Open Source</strong> · 100% client-side, zero-egress, zero telemetry ·
+        <a href="https://github.com/jsearsy/harnesskit" target="_blank" rel="noopener">Docs &amp; CLI on GitHub →</a>
       </div>
     </footer>
   </div>
@@ -1380,10 +1386,11 @@
       // Built-in fictional Acme Cloud Demo Snapshot (100% synthetic data; Tier 3 private contents NEVER included)
       function createDemoSnapshot() {
         return {
-          schemaVersion: '1.2.1',
+          schemaVersion: '1.3.0',
           exportedAt: '2026-12-27T00:30:00Z',
           repoName: 'acme-corp/platform-monorepo (Acme Cloud Demo)',
           sourceMode: 'demo',
+          isDemo: true,
           shippedVersions: [
             'Acme Core API v3.4.0',
             'Acme Edge Gateway v2.1.0',
@@ -1394,6 +1401,7 @@
           maturityLevel: 7,
           maturityScore: 100,
           hasStopHook: true,
+          stopHookVerified: true,
           denyRuleCount: 9,
           nativeAgents: ['engineering', 'product', 'marketing', 'finance', 'compliance'],
           tier3Presence: {
@@ -1704,6 +1712,7 @@
 
       // App State
       let state = createDemoSnapshot();
+      let isDemo = true;
       let activeMode = 'demo';
       let activeTab = 'flow';
       let activeMetaphor = localStorage.getItem(STORAGE_METAPHOR) || 'control-room';
@@ -1752,25 +1761,221 @@
           .filter(Boolean);
       }
 
+      const SETUP_TASK_PATTERNS = new Set([
+        'subharness-init',
+        'harness-init',
+        'init',
+        'setup',
+        'config',
+        'bootstrap',
+        'scaffold',
+      ]);
+
+      function isSetupOrConfigEntry(m) {
+        if (!m || typeof m !== 'object') return true;
+        if (m.isInit === true || m.isSetup === true || m.isConfig === true) return true;
+        const kind = String(m.type || m.kind || m.category || '').trim().toLowerCase();
+        if (kind === 'init' || kind === 'setup' || kind === 'config' || kind === 'bootstrap') return true;
+        const outcome = String(m.outcome || '').trim().toLowerCase();
+        if (outcome === 'init' || outcome === 'setup' || outcome === 'config') return true;
+        const taskLabel = String(m.task ?? m.taskId ?? m.title ?? '').trim().toLowerCase();
+        if (!taskLabel) return true;
+        if (SETUP_TASK_PATTERNS.has(taskLabel) || taskLabel.endsWith('-init')) return true;
+        return false;
+      }
+
+      function isExecutedMemoryEntry(m) {
+        if (isSetupOrConfigEntry(m)) return false;
+        const outcome = String(m.outcome ?? '').trim().toLowerCase();
+        if (outcome && !['pass', 'fail', 'warn', 'delivered', 'completed', 'ok'].includes(outcome)) {
+          return false;
+        }
+        return true;
+      }
+
+      function getDeptExecutedCount(d) {
+        if (!d || typeof d !== 'object') return 0;
+        if (d.executionSummary && typeof d.executionSummary === 'object') {
+          if (typeof d.executionSummary.delivered === 'number') {
+            return Math.max(0, d.executionSummary.delivered);
+          }
+          if (typeof d.executionSummary.attempted === 'number') {
+            return Math.max(0, d.executionSummary.attempted);
+          }
+        }
+        if (typeof d.delivered === 'number') return Math.max(0, d.delivered);
+        if (typeof d.executedTasks === 'number') return Math.max(0, d.executedTasks);
+        return (Array.isArray(d.memory) ? d.memory : []).filter(isExecutedMemoryEntry).length;
+      }
+
+      function countExecutedTasks(snap) {
+        if (!snap || typeof snap !== 'object') return 0;
+        if (snap.totals && typeof snap.totals === 'object') {
+          if (typeof snap.totals.delivered === 'number') return Math.max(0, snap.totals.delivered);
+          if (typeof snap.totals.executedTasks === 'number') return Math.max(0, snap.totals.executedTasks);
+        }
+        if (typeof snap.delivered === 'number') return Math.max(0, snap.delivered);
+        if (typeof snap.executedTasks === 'number') return Math.max(0, snap.executedTasks);
+        if (typeof snap.totalOutcomes === 'number') return Math.max(0, snap.totalOutcomes);
+
+        const depts = Array.isArray(snap.subharnesses) ? snap.subharnesses : [];
+        const deptSum = depts.reduce((sum, d) => sum + getDeptExecutedCount(d), 0);
+        if (deptSum > 0) return deptSum;
+
+        if (Array.isArray(snap.tasks) && snap.tasks.length > 0) {
+          return snap.tasks.filter(isExecutedMemoryEntry).length;
+        }
+        return 0;
+      }
+
+      function getStopHookStatus(snap) {
+        if (!snap || snap.hasStopHook !== true) {
+          return {
+            label: 'No Stop Hook',
+            shortLabel: 'No Stop Hook',
+            pillClass: 'warn',
+            active: false,
+            configured: false,
+          };
+        }
+        const executedCount = countExecutedTasks(snap);
+        const hasVerifiedTimeline = Array.isArray(snap.timeline) && snap.timeline.some(
+          (e) => e && (e.type === 'verify_loop' || e.type === 'stop_hook' || e.verified === true)
+        );
+        const verified = Boolean(
+          snap.stopHookVerified === true ||
+          snap.capabilities?.stopHookVerified === true ||
+          snap.capabilities?.verifiedLoop === true ||
+          (typeof snap.stopHookRuns === 'number' && snap.stopHookRuns > 0) ||
+          hasVerifiedTimeline ||
+          executedCount > 0 ||
+          snap.isDemo === true
+        );
+        if (verified) {
+          return {
+            label: 'Stop Hook Active',
+            shortLabel: 'Stop Hook Active',
+            pillClass: 'ok',
+            active: true,
+            configured: true,
+          };
+        }
+        return {
+          label: 'Stop Hook Configured',
+          shortLabel: 'Stop Hook Configured',
+          pillClass: 'cyan',
+          active: false,
+          configured: true,
+        };
+      }
+
       function deriveTracesFromSubharnesses(subharnesses) {
         const list = [];
-        for (const s of subharnesses) {
-          const realEntries = (s.memory || []).filter((m) => m.task && m.task !== 'subharness-init');
-          const picks = realEntries.length ? realEntries.slice(-2).reverse() : (s.memory || []).slice(-1);
-          for (const m of picks) {
+        for (const s of (Array.isArray(subharnesses) ? subharnesses : [])) {
+          const realEntries = (s.memory || []).filter(isExecutedMemoryEntry);
+          const picks = realEntries.slice(-2).reverse();
+          for (let idx = 0; idx < picks.length; idx++) {
+            const m = picks[idx];
+            const label = m.task || m.taskId || `task-${s.department}-${idx + 1}`;
             list.push({
-              id: `trace-${s.department}-${m.timestamp || Math.random()}`,
-              title: m.task,
+              id: `trace-${s.department}-${m.timestamp || idx}`,
+              title: label,
               department: s.department,
               agent: m.agentId || s.department,
               status: m.outcome || 'pass',
-              wall: `${s.readOnlyOnCode ? 'Read-Only on Code' : 'Code Write Scoped'} · Allowed: ${(s.allowedPaths || []).slice(0, 2).join(', ') || 'scoped'} · Denied: .env*`,
+              wall: `${s.readOnlyOnCode ? 'Read-Only on Code' : 'Code Write Scoped'} · Allowed: ${(s.allowedPaths || []).slice(0, 2).join(', ') || 'scoped'} · Denied: ${(s.deniedPaths || ['.env*']).slice(0, 2).join(', ')}`,
               memoryTier: s.department === 'compliance' ? 'tier1' : 'tier2',
-              summary: m.lesson || m.metricDelta || 'Outcome logged to department memory.jsonl.',
+              summary: m.lesson || m.metricDelta || `Outcome: ${m.outcome || 'pass'} (logged to department memory.jsonl).`,
             });
           }
         }
         return list.slice(0, 8);
+      }
+
+      function normalizeSnapshot(raw, { sourceMode = 'import', fallbackName = 'Imported Workspace' } = {}) {
+        const src = raw && typeof raw === 'object' ? raw : {};
+        const demoFlag = sourceMode === 'demo';
+        const repoName = String(src.repoName || src.repo || src.name || fallbackName).trim() || fallbackName;
+        const rawDepts = Array.isArray(src.subharnesses)
+          ? src.subharnesses
+          : Array.isArray(src.departments)
+            ? src.departments
+            : [];
+
+        const subharnesses = rawDepts.map((d, idx) => {
+          const dept = String(d?.department || d?.name || d?.id || `dept-${idx + 1}`);
+          return {
+            department: dept,
+            displayName: d?.displayName || d?.label || d?.name || dept,
+            readOnlyOnCode: Boolean(d?.readOnlyOnCode ?? d?.permissions?.readOnlyOnCode ?? (dept !== 'engineering')),
+            hasNativeAgent: Boolean(d?.hasNativeAgent),
+            contextBytes: Number.isFinite(Number(d?.contextBytes)) ? Number(d.contextBytes) : 0,
+            allowedPaths: Array.isArray(d?.allowedPaths)
+              ? d.allowedPaths
+              : Array.isArray(d?.permissions?.allowedPaths)
+                ? d.permissions.allowedPaths
+                : [],
+            deniedPaths: Array.isArray(d?.deniedPaths)
+              ? d.deniedPaths
+              : Array.isArray(d?.permissions?.deniedPaths)
+                ? d.permissions.deniedPaths
+                : [],
+            approvalGates: Array.isArray(d?.approvalGates) ? d.approvalGates : [],
+            handoffTargets: Array.isArray(d?.handoffTargets) ? d.handoffTargets : [],
+            memory: Array.isArray(d?.memory) ? d.memory : [],
+            executionSummary: d?.executionSummary && typeof d.executionSummary === 'object' ? d.executionSummary : null,
+            executedTasks: typeof d?.executedTasks === 'number' ? d.executedTasks : null,
+            delivered: typeof d?.delivered === 'number' ? d.delivered : null,
+          };
+        });
+
+        const rawTraces = Array.isArray(src.traces)
+          ? src.traces.filter((t) => !isSetupOrConfigEntry(t))
+          : [];
+        const traces = rawTraces.length ? rawTraces : deriveTracesFromSubharnesses(subharnesses);
+
+        const rawFailures = Array.isArray(src.failures) ? src.failures : [];
+        const rawNativeAgents = Array.isArray(src.nativeAgents)
+          ? src.nativeAgents
+          : subharnesses.filter((d) => d.hasNativeAgent).map((d) => d.department);
+
+        return {
+          schemaVersion: src.schemaVersion || '1.3.0',
+          exportedAt: src.exportedAt || new Date().toISOString(),
+          repoName,
+          sourceMode,
+          isDemo: demoFlag,
+          shippedVersions: Array.isArray(src.shippedVersions) ? src.shippedVersions : [],
+          maturityLevel: typeof src.maturityLevel === 'number' ? src.maturityLevel : 0,
+          maturityScore: typeof src.maturityScore === 'number' ? src.maturityScore : 0,
+          hasStopHook: src.hasStopHook === true,
+          stopHookVerified: src.stopHookVerified === true,
+          stopHookRuns: typeof src.stopHookRuns === 'number' ? src.stopHookRuns : 0,
+          capabilities: src.capabilities && typeof src.capabilities === 'object' ? src.capabilities : null,
+          denyRuleCount: typeof src.denyRuleCount === 'number' ? src.denyRuleCount : 0,
+          nativeAgents: rawNativeAgents,
+          tier3Presence: src.tier3Presence && typeof src.tier3Presence === 'object'
+            ? {
+                operatorLocalPresent: Boolean(src.tier3Presence.operatorLocalPresent),
+                operatorLocalGitignored: Boolean(src.tier3Presence.operatorLocalGitignored ?? true),
+                note: src.tier3Presence.note || 'Presence & .gitignore verified only — private Tier 3 contents are NEVER read or exported.',
+              }
+            : {
+                operatorLocalPresent: false,
+                operatorLocalGitignored: true,
+                note: 'Presence & .gitignore verified only — private Tier 3 contents are NEVER read or exported.',
+              },
+          totals: src.totals && typeof src.totals === 'object' ? src.totals : null,
+          totalOutcomes: typeof src.totalOutcomes === 'number' ? src.totalOutcomes : null,
+          executedTasks: typeof src.executedTasks === 'number' ? src.executedTasks : null,
+          delivered: typeof src.delivered === 'number' ? src.delivered : null,
+          tasks: Array.isArray(src.tasks) ? src.tasks : [],
+          timeline: Array.isArray(src.timeline) ? src.timeline : [],
+          graph: src.graph && typeof src.graph === 'object' ? src.graph : null,
+          subharnesses,
+          failures: rawFailures,
+          traces,
+        };
       }
 
       function setStatus(msg) {
@@ -1804,10 +2009,8 @@
       // Render KPI Strip
       function renderKpis() {
         const depts = state.subharnesses || [];
-        const totalTasks = depts.reduce(
-          (sum, d) => sum + (d.memory || []).filter((m) => m.task !== 'subharness-init').length,
-          0
-        );
+        const totalTasks = countExecutedTasks(state);
+        const stopHook = getStopHookStatus(state);
         const nativeCount = depts.filter((d) => d.hasNativeAgent).length;
         const maxCtx = depts.reduce((m, d) => Math.max(m, d.contextBytes || 0), 0);
         const failures = state.failures || [];
@@ -1815,8 +2018,8 @@
         const kpis = [
           {
             label: 'Harness Maturity',
-            val: `Level ${state.maturityLevel ?? 7}`,
-            hint: `${state.maturityScore ?? 100}/100 · ${state.hasStopHook ? 'Stop Hook Active' : 'No Stop Hook'}`,
+            val: `Level ${state.maturityLevel ?? 0}`,
+            hint: `${state.maturityScore ?? 0}/100 · ${stopHook.label}`,
           },
           {
             label: 'Sub-Harnesses',
@@ -1826,7 +2029,7 @@
           {
             label: 'Delegated Outcomes',
             val: `${totalTasks} Tasks`,
-            hint: `Non-init entries in memory.jsonl`,
+            hint: totalTasks > 0 ? `Executed outcomes (setup/init excluded)` : `No executed runs logged yet`,
           },
           {
             label: 'Peak ICM Router',
@@ -1836,7 +2039,7 @@
           {
             label: 'Failure → Gates',
             val: `${failures.length} Rules`,
-            hint: `Hardened from failure-log.jsonl`,
+            hint: failures.length > 0 ? `Hardened from failure-log.jsonl` : `No failure gates logged yet`,
           },
           {
             label: 'Tier-3 Hygiene',
@@ -1942,6 +2145,7 @@
           })
           .join('');
 
+        const stopHook = getStopHookStatus(state);
         const t1Lit = activeTrace && activeTrace.memoryTier === 'tier1';
         const t2Lit = activeTrace && activeTrace.memoryTier === 'tier2';
 
@@ -1963,9 +2167,9 @@
               <div class="node-title">Coordinator Router</div>
               <div class="node-sub">coordinator-contract.md (&lt; 1 KB)</div>
             </div>
-            <div class="flow-node ${activeTrace ? 'lit' : ''}">
-              <div class="node-title">Stop Hook Gate</div>
-              <div class="node-sub">verify-loop.mjs (exit-code 2)</div>
+            <div class="flow-node ${stopHook.active && activeTrace ? 'lit' : stopHook.configured ? '' : 'dim'}">
+              <div class="node-title">${esc(stopHook.label)}</div>
+              <div class="node-sub">${stopHook.configured ? 'verify-loop.mjs (exit-code 2)' : 'Not configured in .claude/settings.json'}</div>
             </div>
           </div>
           <div class="flow-col">
@@ -2027,16 +2231,19 @@
           // Lobe -> Memory Structure
           wires.push(`<path class="${wireClass}" d="M ${pos.x + 72} ${pos.y} C 685 ${pos.y}, 695 ${isLit ? memY : 215}, 742 ${isLit ? memY : 215}" />`);
 
-          const memCount = (d.memory || []).length;
+          const memCount = getDeptExecutedCount(d);
           lobeEls.push(`
             <g class="brain-node ${activeTrace ? (isLit ? 'lit' : 'dim') : ''}" data-dept-pick="${esc(d.department)}">
               <rect x="${pos.x - 72}" y="${pos.y - 30}" width="144" height="60" rx="16" fill="var(--card)" stroke="var(--border-strong)" stroke-width="1.5" />
               <text x="${pos.x}" y="${pos.y - 8}" text-anchor="middle" fill="var(--fg)" font-size="12" font-weight="700">${esc(d.department.toUpperCase())}</text>
               <text x="${pos.x}" y="${pos.y + 8}" text-anchor="middle" fill="var(--muted)" font-size="10">${esc(pos.cortex)}</text>
-              <text x="${pos.x}" y="${pos.y + 22}" text-anchor="middle" fill="${isLit ? 'var(--ok)' : 'var(--accent)'}" font-size="9.5" font-weight="600">${d.readOnlyOnCode ? 'Read-Only' : 'Code Write'} · ${memCount} mem</text>
+              <text x="${pos.x}" y="${pos.y + 22}" text-anchor="middle" fill="${isLit ? 'var(--ok)' : 'var(--accent)'}" font-size="9.5" font-weight="600">${d.readOnlyOnCode ? 'Read-Only' : 'Code Write'} · ${memCount} runs</text>
             </g>
           `);
         });
+
+        const stopHook = getStopHookStatus(state);
+        const stopHookColor = stopHook.active ? 'var(--ok)' : stopHook.configured ? 'var(--cyan)' : 'var(--warn)';
 
         return `<div class="brain-stage">
           <svg class="brain-svg" viewBox="0 0 960 405" role="img" aria-label="Living Brain Neural Topology">
@@ -2072,7 +2279,7 @@
               <text x="201" y="180" text-anchor="middle" fill="var(--accent)" font-size="10" font-weight="700">PREFRONTAL</text>
               <text x="201" y="198" text-anchor="middle" fill="var(--fg)" font-size="12" font-weight="700">Coordinator</text>
               <text x="201" y="216" text-anchor="middle" fill="var(--muted)" font-size="9.5">Executive Router</text>
-              <text x="201" y="236" text-anchor="middle" fill="var(--ok)" font-size="9.5" font-weight="600">Stop Hook Gate ✓</text>
+              <text x="201" y="236" text-anchor="middle" fill="${stopHookColor}" font-size="9.5" font-weight="600">${esc(stopHook.label)}</text>
             </g>
 
             <!-- 5 Department Lobes -->
@@ -2126,11 +2333,13 @@
           })
           .join('');
 
+        const stopHook = getStopHookStatus(state);
+
         return `<div class="hq-floorplan">
           <div class="hq-floor">
             <div class="hq-floor-label">
               <span>FLOOR 1 · LOBBY &amp; CENTRAL DISPATCH DESK</span>
-              <span class="pill ok">Security Turnstile: verify-loop.mjs Active</span>
+              <span class="pill ${stopHook.pillClass}">Security Turnstile: ${esc(stopHook.label)}</span>
             </div>
             <div class="hq-entry-row">
               <div class="flow-node ${activeTrace ? 'lit' : ''}">
@@ -2140,7 +2349,7 @@
               <div style="text-align:center;font-weight:700;color:var(--accent)">━━▶</div>
               <div class="flow-node ${activeTrace ? 'lit' : ''}">
                 <div class="node-title">🛎️ Central Dispatch Desk (Coordinator)</div>
-                <div class="node-sub">Routes brief to glass-walled department office · Checks Stop-Hook exit-code 2 before sign-off</div>
+                <div class="node-sub">Routes brief to glass-walled department office · ${esc(stopHook.label)}</div>
               </div>
             </div>
           </div>
@@ -2195,6 +2404,8 @@
           })
           .join('');
 
+        const stopHook = getStopHookStatus(state);
+
         return `<div class="flow-wrap" style="grid-template-columns:repeat(4, minmax(190px, 1fr))">
           <div class="flow-col">
             <div class="flow-col-title">1. ${esc(stages[0])}</div>
@@ -2207,7 +2418,7 @@
             <div class="flow-col-title">2. ${esc(stages[1])}</div>
             <div class="flow-node ${activeTrace ? 'lit' : ''}">
               <div class="node-title">Coordinator &amp; Verification Gate</div>
-              <div class="node-sub">Routes task + enforces Stop Hook</div>
+              <div class="node-sub">Routes task · ${esc(stopHook.label)}</div>
             </div>
           </div>
           <div class="flow-col">
@@ -2246,15 +2457,13 @@
       function computeFlywheelModel(mode, snap, sliders) {
         const depts = snap.subharnesses || [];
         const failures = snap.failures || [];
+        const demoMode = snap.isDemo === true;
+        const stopHook = getStopHookStatus(snap);
+        const workspaceLabel = snap.repoName || 'Workspace';
         const nativeCount = depts.filter((d) => d.hasNativeAgent).length;
         const maxCtx = depts.reduce((m, d) => Math.max(m, d.contextBytes || 0), 0);
-        const totalRealTasks = depts.reduce(
-          (sum, d) => sum + (d.memory || []).filter((m) => m.task !== 'subharness-init').length,
-          0
-        );
-        const executedDepts = depts.filter(
-          (d) => (d.memory || []).some((m) => m.task !== 'subharness-init')
-        ).length;
+        const totalRealTasks = countExecutedTasks(snap);
+        const executedDepts = depts.filter((d) => getDeptExecutedCount(d) > 0).length;
 
         let spokes = [];
         let slidersMeta = [];
@@ -2266,46 +2475,57 @@
           const launchDelta = s.launchReadiness - DEFAULT_FW_SLIDERS.business.launchReadiness;
           const trialRatio = s.monthlyTrials / 100; // 0.05..2.0
           const convMult = s.conversionLift / 100; // 0.5..2.5
+          const shippedList = Array.isArray(snap.shippedVersions) && snap.shippedVersions.length
+            ? snap.shippedVersions.slice(0, 4).join(', ')
+            : '';
 
           spokes = [
             {
               id: 'product-surface',
               shortLabel: 'Product',
-              title: '1. Acme Cloud Platform Surface',
+              title: demoMode ? '1. Acme Cloud Platform Surface' : `1. ${workspaceLabel} Delivery Surface`,
               dept: 'engineering',
-              score: clampNum(Math.round(92 + (snap.maturityLevel === 7 ? 5 : 0)), 30, 100),
-              summary: 'Acme Core API v3.4.0, Edge Gateway v2.1.0, Policy Engine v1.8.0, and CLI v1.5.0 verified under deterministic gates.',
-              prescribedFix: 'Keep all service test suites and OpenAPI contract diffs passing before every release tag.',
-              gateCmd: 'npm test && npm run verify:contracts',
+              score: clampNum(Math.round((demoMode ? 92 : Math.max(30, snap.maturityScore || 35)) + (snap.maturityLevel === 7 ? 5 : 0)), 30, 100),
+              summary: demoMode
+                ? 'Acme Core API v3.4.0, Edge Gateway v2.1.0, Policy Engine v1.8.0, and CLI v1.5.0 verified under deterministic gates.'
+                : shippedList
+                  ? `${shippedList} verified under deterministic gates in ${workspaceLabel}.`
+                  : `${workspaceLabel} (${depts.length} sub-harnesses, ${totalRealTasks} executed tasks) tracked under deterministic harness gates.`,
+              prescribedFix: 'Keep all service test suites and contract diffs passing before every release tag.',
+              gateCmd: 'npm test',
             },
             {
               id: 'trust-zero-egress',
               shortLabel: 'Trust Moat',
-              title: '2. Zero-Egress Security & Compliance',
+              title: '2. Zero-Egress Security & Verification',
               dept: 'compliance',
-              score: clampNum(Math.round(90 + (snap.hasStopHook ? 5 : -10)), 30, 100),
-              summary: 'Client-side zero-egress architecture, OWASP export hygiene, and public Trust Center streamline security reviews.',
-              prescribedFix: 'Publish signed SBOMs and zero-egress verification badges alongside release notes.',
+              score: clampNum(Math.round((stopHook.active ? 90 : stopHook.configured ? 72 : 45) + (snap.denyRuleCount ? Math.min(8, snap.denyRuleCount) : 0)), 30, 100),
+              summary: `Client-side zero-egress architecture with ${stopHook.label} and ${snap.denyRuleCount || 0} deterministic deny rules.`,
+              prescribedFix: 'Keep deterministic deny rules and verification loops active before release sign-off.',
               gateCmd: 'harnesskit audit . --strict',
             },
             {
               id: 'release-readiness',
               shortLabel: 'Launch Gate',
-              title: '3. Commercial Launch & Partner Review',
+              title: '3. Release & Operational Readiness',
               dept: 'finance',
               score: clampNum(Math.round(s.launchReadiness), 10, 100),
-              summary: 'Demo showcase bottleneck: billing webhooks, partner listing review, and regional tax settings gate self-serve launch.',
-              prescribedFix: 'Complete partner listing verification and run automated checkout smoke tests in staging.',
-              gateCmd: 'npm run verify:billing-sandbox',
+              summary: demoMode
+                ? 'Demo showcase bottleneck: billing webhooks, partner listing review, and regional tax settings gate self-serve launch.'
+                : `What-if readiness lever for ${workspaceLabel}: release checks, operational approvals, and rollout gates.`,
+              prescribedFix: 'Complete release readiness checklist and run automated smoke tests in staging.',
+              gateCmd: 'harnesskit audit .',
             },
             {
               id: 'marketplace-dir',
               shortLabel: 'Directories',
-              title: '4. Ecosystem & Directory Distribution',
+              title: '4. Ecosystem & Distribution Surface',
               dept: 'product',
               score: clampNum(Math.round(70 + launchDelta * 0.42), 20, 100),
-              summary: 'Open-source CLI and developer marketplace listings drive organic discovery for Acme Cloud Demo workspaces.',
-              prescribedFix: 'Publish refreshed architecture diagrams and 1-click quickstart templates to ecosystem directories.',
+              summary: demoMode
+                ? 'Open-source CLI and developer marketplace listings drive organic discovery for Acme Cloud Demo workspaces.'
+                : `Open-source distribution, package registries, and developer quickstarts for ${workspaceLabel}.`,
+              prescribedFix: 'Publish refreshed architecture diagrams and 1-click quickstart templates.',
               gateCmd: 'npm run publish:dry-run',
             },
             {
@@ -2321,29 +2541,31 @@
             {
               id: 'trial-conversion',
               shortLabel: 'Conversion',
-              title: '6. Advisory Sandbox → Paid Conversion',
+              title: '6. Advisory Sandbox → Adoption Conversion',
               dept: 'product',
               score: clampNum(Math.round(44 + trialRatio * 14 + (convMult - 0.5) * 26), 15, 100),
-              summary: 'Zero-friction Day-1 advisory mode converts engineering teams smoothly into production enforcement plans.',
-              prescribedFix: 'Instrument interactive onboarding checklists and clear seat-tier upgrade prompts in the console.',
-              gateCmd: 'Target: >=18% sandbox-to-paid conversion',
+              summary: 'Zero-friction Day-1 advisory mode converts engineering teams smoothly into production enforcement workflows.',
+              prescribedFix: 'Instrument onboarding checklists and clear verification feedback loops.',
+              gateCmd: 'Target: >=18% trial-to-adoption conversion',
             },
             {
               id: 'retention-expand',
               shortLabel: 'Expansion',
-              title: '7. Multi-Service Seat Expansion',
+              title: '7. Multi-Workflow Adoption & Retention',
               dept: 'finance',
               score: clampNum(Math.round(74 + (convMult - 1) * 14 + Math.max(0, launchDelta) * 0.15), 25, 100),
-              summary: 'Teams adopt Acme Core API first and expand into Edge Gateway and Policy Engine while maintaining 84% gross margin.',
-              prescribedFix: 'Offer unified multi-service annual bundles with predictable per-seat pricing.',
-              gateCmd: 'Invariant: maintain >=80% demo gross margin',
+              summary: demoMode
+                ? 'Teams adopt Acme Core API first and expand into Edge Gateway and Policy Engine while maintaining 84% gross margin.'
+                : `Teams adopt ${workspaceLabel} core workflows first and expand across sub-harnesses as automated gates compound.`,
+              prescribedFix: 'Track weekly retention and sub-harness adoption across engineering workflows.',
+              gateCmd: 'Invariant: monitor unit economics & retention',
             },
           ];
 
           slidersMeta = [
             {
               key: 'launchReadiness',
-              label: 'Commercial Launch & Partner Readiness',
+              label: 'Release & Operational Readiness',
               min: 15,
               max: 100,
               step: 1,
@@ -2352,7 +2574,7 @@
             },
             {
               key: 'monthlyTrials',
-              label: 'Monthly Qualified Sandbox Trials',
+              label: 'Monthly Qualified Trials',
               min: 10,
               max: 180,
               step: 5,
@@ -2361,7 +2583,7 @@
             },
             {
               key: 'conversionLift',
-              label: 'Paid ACV & Seat Conversion Multiplier',
+              label: 'Conversion & Expansion Multiplier',
               min: 50,
               max: 240,
               step: 5,
@@ -2370,17 +2592,21 @@
             },
           ];
 
-          // Theory-of-Constraints demo model: launch readiness throttles commercial throughput until unlocked
+          // Theory-of-Constraints what-if model: launch readiness throttles throughput until unlocked
           const launchGateFactor = 0.28 + 0.72 * (s.launchReadiness / 100);
           const annualPaidCustomers = s.monthlyTrials * 12 * 0.15 * convMult * launchGateFactor;
-          const blendedAnnualAcv = 6000; // Fictional Acme Cloud Demo blended annual ACV
+          const blendedAnnualAcv = 6000;
           simulatedAnnualValue = Math.round(annualPaidCustomers * blendedAnnualAcv * 0.84);
           hoursSavedPerMonth = Math.round(24 + s.monthlyTrials * 0.4 + (s.launchReadiness / 100) * 16);
         } else {
           const s = sliders.repo;
           const icmBase = maxCtx === 0 ? 75 : maxCtx <= ICM_LIMIT_BYTES ? clampNum(Math.round(100 - (maxCtx / ICM_LIMIT_BYTES) * 14), 76, 98) : 40;
           const wallBase = depts.length ? clampNum(Math.round((nativeCount / depts.length) * 65 + Math.min(35, depts.length * 7)), 25, 100) : 35;
-          const stopBase = snap.hasStopHook ? clampNum(74 + Math.min(26, (snap.denyRuleCount || 0) * 3), 50, 100) : 25;
+          const stopBase = stopHook.active
+            ? clampNum(74 + Math.min(26, (snap.denyRuleCount || 0) * 3), 50, 100)
+            : stopHook.configured
+              ? 55
+              : 25;
           const dagBase = snap.graph?.nodes?.length ? clampNum(60 + Math.min(40, snap.graph.nodes.length * 6), 40, 100) : 30;
           const memBase = depts.length ? clampNum(Math.round((executedDepts / depts.length) * 52 + Math.min(34, totalRealTasks * 3.5)), 20, 96) : 25;
           const failBase = clampNum(38 + Math.min(54, failures.length * 9), 20, 96);
@@ -2417,7 +2643,7 @@
               title: '3. Exit-Code-2 Stop-Hook Gate',
               dept: 'engineering',
               score: clampNum(Math.round(stopBase + gDelta * 0.35), 15, 100),
-              summary: `${snap.hasStopHook ? 'Active verify-loop.mjs circuit-breaker' : 'Missing Stop hook'} paired with ${snap.denyRuleCount || 0} deterministic deny rules.`,
+              summary: `${stopHook.active ? 'Active verify-loop.mjs circuit-breaker' : stopHook.configured ? 'Configured verify-loop.mjs (0 verified runs yet)' : 'No Stop hook configured'} paired with ${snap.denyRuleCount || 0} deterministic deny rules.`,
               prescribedFix: 'Enforce exit-code-2 verify-loop.mjs with oscillation guard so unverified code cannot exit clean.',
               gateCmd: 'node .harness/verify-loop.mjs',
             },
@@ -2437,8 +2663,8 @@
               title: '5. Department Memory Compounding',
               dept: 'product',
               score: clampNum(Math.round(memBase + dDelta * 0.55 - 14), 15, 100),
-              summary: `${totalRealTasks} executed outcomes logged across ${executedDepts}/${depts.length || 1} departments — non-engineering departments can log more real runs to compound faster.`,
-              prescribedFix: 'Log every marketing, finance, compliance, and product task outcome via harnesskit subharness log so every dept compounds.',
+              summary: `${totalRealTasks} executed outcomes logged across ${executedDepts}/${depts.length || 1} departments — log real runs to compound institutional memory.`,
+              prescribedFix: 'Log every task outcome via harnesskit subharness log so every department compounds.',
               gateCmd: 'harnesskit subharness log . --department <dept> --outcome pass',
             },
             {
@@ -2628,7 +2854,9 @@
         const hubPrimaryMetric = model.mode === 'business'
           ? formatUsdCompact(model.simulatedAnnualValue)
           : `${model.hoursSavedPerMonth}h/mo`;
-        const hubPrimaryLabel = model.mode === 'business' ? 'Demo Annual ARR' : 'Eng Hours Saved';
+        const hubPrimaryLabel = model.mode === 'business'
+          ? (state.isDemo ? 'Demo Annual ARR' : 'Simulated Model ARR')
+          : 'Eng Hours Saved';
         const gradeColor = model.grade === 'ACCELERATING' ? 'var(--ok)' : model.grade === 'CRUISING' ? 'var(--cyan)' : 'var(--warn)';
         const innerDur = (model.spinSeconds * 1.38).toFixed(2);
 
@@ -2672,7 +2900,7 @@
       function buildFlywheelImpactHtml(model) {
         const profitLabel = model.mode === 'business' ? 'Simulated Annual ARR' : 'Annualized Harness Value';
         const profitSub = model.mode === 'business'
-          ? `${Math.min(250, Math.round((model.simulatedAnnualValue / 500000) * 100))}% of $500K demo goal`
+          ? `${Math.min(250, Math.round((model.simulatedAnnualValue / 500000) * 100))}% of $500K ${state.isDemo ? 'demo ' : 'what-if '}model`
           : 'Rework + token cache leverage';
         return `
           <div class="fw-impact-card">
@@ -2927,28 +3155,30 @@
           document.getElementById('traceDetail').innerHTML = `
             <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center">
               <strong>Selected Trace: ${esc(activeTrace.title)}</strong>
-              <span class="pill ${activeTrace.status === 'pass' ? 'ok' : activeTrace.status === 'fail' ? 'err' : 'warn'}">${esc(activeTrace.status.toUpperCase())} · ${esc(activeTrace.department)}</span>
+              <span class="pill ${activeTrace.status === 'pass' ? 'ok' : activeTrace.status === 'fail' ? 'err' : 'warn'}">${esc(String(activeTrace.status || 'pass').toUpperCase())} · ${esc(activeTrace.department)}</span>
             </div>
             <div style="margin-top:6px"><strong>Enforced Wall:</strong> <code>${esc(activeTrace.wall)}</code></div>
             <div style="margin-top:4px;color:var(--muted)">${esc(activeTrace.summary)}</div>
           `;
         } else {
-          document.getElementById('traceDetail').innerHTML = `<span class="muted">No request traces loaded yet. Load a repository with <code>.harness/subharnesses/*/memory.jsonl</code>.</span>`;
+          document.getElementById('traceDetail').innerHTML = `<span class="muted">No recorded runs yet in this snapshot (<strong>${esc(state.repoName || 'Workspace')}</strong>). Log real task outcomes via <code>harnesskit subharness log</code> and re-export <code>.harness/hud-snapshot.json</code>.</span>`;
         }
 
-        document.getElementById('traceList').innerHTML = traces
-          .map(
-            (t) => `<div class="trace-card ${t.id === selectedTraceId ? 'selected' : ''}" data-trace-id="${esc(t.id)}">
-              <div style="display:flex;justify-content:space-between;gap:6px;align-items:center">
-                <strong style="font-size:0.84rem">${esc(t.title)}</strong>
-                <span class="pill ${t.status === 'pass' ? 'ok' : t.status === 'fail' ? 'err' : 'warn'}">${esc(t.department)}</span>
-              </div>
-              <div class="muted" style="font-size:0.76rem;margin-top:4px">${esc(t.summary)}</div>
-            </div>`
-          )
-          .join('');
+        document.getElementById('traceList').innerHTML = traces.length
+          ? traces
+              .map(
+                (t) => `<div class="trace-card ${t.id === selectedTraceId ? 'selected' : ''}" data-trace-id="${esc(t.id)}">
+                  <div style="display:flex;justify-content:space-between;gap:6px;align-items:center">
+                    <strong style="font-size:0.84rem">${esc(t.title)}</strong>
+                    <span class="pill ${t.status === 'pass' ? 'ok' : t.status === 'fail' ? 'err' : 'warn'}">${esc(t.department)}</span>
+                  </div>
+                  <div class="muted" style="font-size:0.76rem;margin-top:4px">${esc(t.summary)}</div>
+                </div>`
+              )
+              .join('')
+          : `<div class="trace-card" style="cursor:default;opacity:0.85"><div class="muted" style="font-size:0.8rem">No recorded runs yet in this snapshot.</div></div>`;
 
-        document.querySelectorAll('.trace-card').forEach((el) => {
+        document.querySelectorAll('.trace-card[data-trace-id]').forEach((el) => {
           el.addEventListener('click', () => {
             selectedTraceId = el.getAttribute('data-trace-id');
             renderFlow();
@@ -3014,7 +3244,7 @@
             const pct = Math.min(100, Math.round(((d.contextBytes || 0) / ICM_LIMIT_BYTES) * 100));
             const barClass = (d.contextBytes || 0) > ICM_LIMIT_BYTES ? 'err' : pct > 80 ? 'warn' : '';
             const mem = d.memory || [];
-            const realCount = mem.filter((m) => m.task !== 'subharness-init').length;
+            const realCount = getDeptExecutedCount(d);
 
             return `<article class="dept-card">
               <div class="dept-head">
@@ -3025,7 +3255,7 @@
                 <div style="display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end">
                   <span class="pill ${d.readOnlyOnCode ? 'cyan' : 'accent'}">${d.readOnlyOnCode ? 'Read-Only Code' : 'Code Write'}</span>
                   <span class="pill ${d.hasNativeAgent ? 'ok' : 'err'}">${d.hasNativeAgent ? 'Native Agent ✓' : 'Missing Agent'}</span>
-                  <span class="pill ${realCount > 0 ? 'ok' : 'warn'}">${realCount > 0 ? `${realCount} Executed` : 'Paper-Only'}</span>
+                  <span class="pill ${realCount > 0 ? 'ok' : 'warn'}">${realCount > 0 ? `${realCount} Executed` : '0 Executed'}</span>
                 </div>
               </div>
 
@@ -3053,22 +3283,24 @@
               </div>
 
               <div>
-                <div class="muted" style="font-size:0.75rem;margin-bottom:5px">memory.jsonl History (${mem.length} entries)</div>
+                <div class="muted" style="font-size:0.75rem;margin-bottom:5px">memory.jsonl History (${mem.length} entries · ${realCount} executed)</div>
                 <div class="mem-list">
-                  ${mem
-                    .slice()
-                    .reverse()
-                    .map(
-                      (m) => `<div class="mem-item">
-                        <div style="display:flex;justify-content:space-between;gap:6px;align-items:center">
-                          <strong>${esc(m.task)}</strong>
-                          <span class="pill ${m.outcome === 'pass' ? 'ok' : m.outcome === 'fail' ? 'err' : 'warn'}">${esc(m.outcome)}</span>
-                        </div>
-                        ${m.metricDelta ? `<div style="color:var(--accent);font-size:0.74rem;margin-top:2px">${esc(m.metricDelta)}</div>` : ''}
-                        ${m.lesson ? `<div class="muted" style="font-size:0.74rem;margin-top:2px">${esc(m.lesson)}</div>` : ''}
-                      </div>`
-                    )
-                    .join('')}
+                  ${mem.length
+                    ? mem
+                        .slice()
+                        .reverse()
+                        .map(
+                          (m) => `<div class="mem-item">
+                            <div style="display:flex;justify-content:space-between;gap:6px;align-items:center">
+                              <strong>${esc(m.task || m.taskId || '(entry)')}</strong>
+                              <span class="pill ${isSetupOrConfigEntry(m) ? 'cyan' : m.outcome === 'pass' ? 'ok' : m.outcome === 'fail' ? 'err' : 'warn'}">${esc(isSetupOrConfigEntry(m) ? 'init/setup' : (m.outcome || 'pass'))}</span>
+                            </div>
+                            ${m.metricDelta ? `<div style="color:var(--accent);font-size:0.74rem;margin-top:2px">${esc(m.metricDelta)}</div>` : ''}
+                            ${m.lesson ? `<div class="muted" style="font-size:0.74rem;margin-top:2px">${esc(m.lesson)}</div>` : ''}
+                          </div>`
+                        )
+                        .join('')
+                    : `<div class="muted" style="font-size:0.75rem">No recorded runs yet in this snapshot.</div>`}
                 </div>
               </div>
             </article>`;
@@ -3087,6 +3319,9 @@
 
         const depts = state.subharnesses || [];
         const memTotal = depts.reduce((sum, d) => sum + (d.memory || []).length, 0);
+        const totalExecuted = countExecutedTasks(state);
+        const stopHook = getStopHookStatus(state);
+        const denyCount = state.denyRuleCount ?? 0;
 
         document.getElementById('tierGrid').innerHTML = `
           <div class="tier-card t1">
@@ -3094,10 +3329,10 @@
             <h3 style="margin-top:10px">Zero Company or Personal Prose</h3>
             <p class="muted">Shipped publicly inside HarnessKit CLI, MCPB server &amp; Claude Directory plugin. Safe for any engineering organization.</p>
             <ul class="tier-list">
-              <li><span><code>.claude/settings.json</code> deny walls</span><span class="pill ok">${state.denyRuleCount || 9} rules</span></li>
-              <li><span><code>.harness/verify-loop.mjs</code> circuit-breaker</span><span class="pill ${state.hasStopHook ? 'ok' : 'warn'}">${state.hasStopHook ? 'Active' : 'Missing'}</span></li>
+              <li><span><code>.claude/settings.json</code> deny walls</span><span class="pill ${denyCount > 0 ? 'ok' : 'warn'}">${denyCount} rules</span></li>
+              <li><span><code>.harness/verify-loop.mjs</code> circuit-breaker</span><span class="pill ${stopHook.pillClass}">${esc(stopHook.label)}</span></li>
               <li><span><code>.harness/operator.local.json.example</code></span><span class="pill ok">Universal Stub</span></li>
-              <li><span><code>.claude/agents/&lt;dept&gt;.md</code> templates</span><span class="pill ok">${(state.nativeAgents || []).length} Agents</span></li>
+              <li><span><code>.claude/agents/&lt;dept&gt;.md</code> templates</span><span class="pill ${(state.nativeAgents || []).length > 0 ? 'ok' : 'warn'}">${(state.nativeAgents || []).length} Agents</span></li>
             </ul>
           </div>
 
@@ -3106,9 +3341,9 @@
             <h3 style="margin-top:10px">Versioned Institutional Knowledge</h3>
             <p class="muted">Committed to the repository so every team member and agent session inherits verified rules and lessons.</p>
             <ul class="tier-list">
-              <li><span><code>.harness/subharnesses/*/config.json</code></span><span class="pill ok">${depts.length} Depts</span></li>
-              <li><span><code>.harness/subharnesses/*/memory.jsonl</code></span><span class="pill ok">${memTotal} Entries</span></li>
-              <li><span><code>.harness/failure-log.jsonl</code></span><span class="pill ok">${(state.failures || []).length} Gates</span></li>
+              <li><span><code>.harness/subharnesses/*/config.json</code></span><span class="pill ${depts.length > 0 ? 'ok' : 'warn'}">${depts.length} Depts</span></li>
+              <li><span><code>.harness/subharnesses/*/memory.jsonl</code></span><span class="pill ${totalExecuted > 0 ? 'ok' : 'warn'}">${totalExecuted} Executed (${memTotal} raw)</span></li>
+              <li><span><code>.harness/failure-log.jsonl</code></span><span class="pill ${(state.failures || []).length > 0 ? 'ok' : 'warn'}">${(state.failures || []).length} Gates</span></li>
               <li><span><code>.harness/graph.json</code> DAG</span><span class="pill ${state.graph?.nodes?.length ? 'ok' : 'warn'}">${state.graph?.nodes?.length || 0} Nodes</span></li>
             </ul>
           </div>
@@ -3191,13 +3426,56 @@
 
       function syncOnboardingBanner() {
         const banner = document.getElementById('onboardingBanner');
+        const lead = document.getElementById('onboardingLead');
+        if (lead) {
+          lead.innerHTML = isDemo
+            ? `You're viewing the fictional <strong>Acme Cloud Demo</strong>. Nothing in this app ever leaves your browser—choose how to load your own <code>.harness/</code> data privately:`
+            : `Currently viewing <strong>${esc(state.repoName || 'Imported Workspace')}</strong>. Nothing in this app ever leaves your browser—switch to another local folder, GitHub repo, or snapshot privately:`;
+        }
         if (!banner) return;
         const dismissed = localStorage.getItem(STORAGE_ONBOARDING_DISMISSED) === '1';
-        const show = forceShowOnboarding || (state.sourceMode === 'demo' && !dismissed);
+        const show = forceShowOnboarding || (isDemo && !dismissed);
         banner.classList.toggle('hidden', !show);
       }
 
+      function syncWorkspaceBranding() {
+        isDemo = state.isDemo === true && state.sourceMode === 'demo';
+        const repoLabel = state.repoName || (isDemo ? 'acme-corp/platform-monorepo (Acme Cloud Demo)' : 'Imported Workspace');
+        const brandTitle = document.getElementById('hudBrandTitle');
+        const workspaceSub = document.getElementById('hudWorkspaceSub');
+        const demoTabBtn = document.getElementById('demoModeTabBtn');
+        const demoBannerText = document.getElementById('demoBannerText');
+        const importBannerText = document.getElementById('importBannerText');
+
+        document.title = isDemo
+          ? 'HarnessKit HUD — Zero-Egress Agent Harness Visualizer'
+          : `${repoLabel} — HarnessKit HUD`;
+
+        if (brandTitle) {
+          brandTitle.textContent = isDemo ? 'HarnessKit HUD' : `HarnessKit HUD · ${repoLabel}`;
+        }
+        if (workspaceSub) {
+          workspaceSub.textContent = isDemo
+            ? 'Acme Cloud Demo · Zero-Egress Desktop PWA · Agent Harnesses, Sub-Harness Walls & 3-Tier Memory'
+            : `Workspace: ${repoLabel} · Zero-Egress Desktop PWA · Local Snapshot & 3-Tier Memory`;
+        }
+        if (demoTabBtn) {
+          demoTabBtn.textContent = isDemo ? 'Mode 3: Acme Cloud Demo Snapshot' : 'Mode 3: Built-in Demo';
+        }
+        if (demoBannerText) {
+          demoBannerText.innerHTML = isDemo
+            ? 'Pre-loaded with fictional <strong>Acme Cloud Demo</strong> (<code>acme-corp/platform-monorepo</code>) Level 7 state (<code>Acme Core API v3.4.0</code>, <code>Acme Edge Gateway v2.1.0</code>, <code>Acme Policy Engine v1.8.0</code>, 5 sub-harnesses, 5 failure gates).'
+            : `Currently viewing <strong>${esc(repoLabel)}</strong>. Click Reset Demo Snapshot to load the optional fictional sample workspace.`;
+        }
+        if (importBannerText && !isDemo) {
+          const totalTasks = countExecutedTasks(state);
+          const stopHook = getStopHookStatus(state);
+          importBannerText.innerHTML = `Loaded snapshot: <strong>${esc(repoLabel)}</strong> · Level ${state.maturityLevel ?? 0} (${state.maturityScore ?? 0}/100) · ${totalTasks} Tasks · ${esc(stopHook.label)} · 0 bytes egress.`;
+        }
+      }
+
       function renderAll() {
+        syncWorkspaceBranding();
         syncOnboardingBanner();
         renderKpis();
         renderFlow();
@@ -3330,28 +3608,31 @@
         } catch {}
 
         const maturityLevel = failures.length || subharnesses.length ? 7 : graph ? 6 : hasStopHook ? 4 : 1;
-        state = {
-          schemaVersion: '1.2.0',
-          exportedAt: new Date().toISOString(),
-          repoName: `${rootHandle.name} (Local Folder)`,
-          sourceMode: 'local',
-          maturityLevel,
-          maturityScore: maturityLevel === 7 ? 100 : maturityLevel === 6 ? 90 : maturityLevel === 4 ? 70 : 25,
-          hasStopHook,
-          denyRuleCount,
-          nativeAgents,
-          tier3Presence: {
-            operatorLocalPresent,
-            operatorLocalGitignored: isHarnessDirect ? true : operatorLocalGitignored,
+        state = normalizeSnapshot(
+          {
+            schemaVersion: '1.3.0',
+            exportedAt: new Date().toISOString(),
+            repoName: `${rootHandle.name} (Local Folder)`,
+            maturityLevel,
+            maturityScore: maturityLevel === 7 ? 100 : maturityLevel === 6 ? 90 : maturityLevel === 4 ? 70 : 25,
+            hasStopHook,
+            denyRuleCount,
+            nativeAgents,
+            tier3Presence: {
+              operatorLocalPresent,
+              operatorLocalGitignored: isHarnessDirect ? true : operatorLocalGitignored,
+            },
+            graph,
+            subharnesses,
+            failures,
           },
-          graph,
-          subharnesses,
-          failures,
-          traces: deriveTracesFromSubharnesses(subharnesses),
-        };
+          { sourceMode: 'local', fallbackName: `${rootHandle.name} (Local Folder)` }
+        );
+        isDemo = false;
+        switchMode('local');
         selectedTraceId = state.traces[0]?.id || null;
         renderAll();
-        setStatus(`Source: Local Folder "${rootHandle.name}" (${subharnesses.length} sub-harnesses, ${failures.length} failure gates — 0 bytes egress)`);
+        setStatus(`Source: Local Folder "${rootHandle.name}" (${subharnesses.length} sub-harnesses, ${countExecutedTasks(state)} tasks, ${failures.length} failure gates — 0 bytes egress)`);
       }
 
       // --- Mode 2: GitHub REST Contents API Sync ---
@@ -3451,28 +3732,31 @@
         const operatorLocalGitignored = /\.harness\/operator\.local\.json|operator\.local\.json|\*\.local\.json/.test(gitignoreRaw || '');
 
         const maturityLevel = failures.length || subharnesses.length ? 7 : graph ? 6 : hasStopHook ? 4 : 1;
-        state = {
-          schemaVersion: '1.2.0',
-          exportedAt: new Date().toISOString(),
-          repoName: `${owner}/${repo}@${branch}`,
-          sourceMode: 'github',
-          maturityLevel,
-          maturityScore: maturityLevel === 7 ? 100 : maturityLevel === 6 ? 90 : maturityLevel === 4 ? 70 : 25,
-          hasStopHook,
-          denyRuleCount,
-          nativeAgents,
-          tier3Presence: {
-            operatorLocalPresent,
-            operatorLocalGitignored,
+        state = normalizeSnapshot(
+          {
+            schemaVersion: '1.3.0',
+            exportedAt: new Date().toISOString(),
+            repoName: `${owner}/${repo}@${branch}`,
+            maturityLevel,
+            maturityScore: maturityLevel === 7 ? 100 : maturityLevel === 6 ? 90 : maturityLevel === 4 ? 70 : 25,
+            hasStopHook,
+            denyRuleCount,
+            nativeAgents,
+            tier3Presence: {
+              operatorLocalPresent,
+              operatorLocalGitignored,
+            },
+            graph,
+            subharnesses,
+            failures,
           },
-          graph,
-          subharnesses,
-          failures,
-          traces: deriveTracesFromSubharnesses(subharnesses),
-        };
+          { sourceMode: 'github', fallbackName: `${owner}/${repo}@${branch}` }
+        );
+        isDemo = false;
+        switchMode('github');
         selectedTraceId = state.traces[0]?.id || null;
         renderAll();
-        setStatus(`Source: GitHub ${owner}/${repo}@${branch} (${subharnesses.length} sub-harnesses, ${failures.length} failure gates)`);
+        setStatus(`Source: GitHub ${owner}/${repo}@${branch} (${subharnesses.length} sub-harnesses, ${countExecutedTasks(state)} tasks, ${failures.length} failure gates)`);
       }
 
       // --- Wire up UI events ---
@@ -3481,8 +3765,9 @@
         document.querySelectorAll('.mode-tabs .mode-btn').forEach((b) => {
           b.classList.toggle('active', b.getAttribute('data-mode') === mode);
         });
-        ['demo', 'local', 'github'].forEach((m) => {
-          document.getElementById(`modePanel-${m}`).classList.toggle('hidden', m !== mode);
+        ['demo', 'import', 'local', 'github'].forEach((m) => {
+          const panel = document.getElementById(`modePanel-${m}`);
+          if (panel) panel.classList.toggle('hidden', m !== mode);
         });
         if (mode === 'local' && typeof window.showDirectoryPicker !== 'function') {
           document.getElementById('localBrowserNotice').classList.remove('hidden');
@@ -3556,12 +3841,17 @@
         copyOperatorLocalSnippet(e.currentTarget);
       });
 
-      document.getElementById('resetDemoBtn').addEventListener('click', () => {
+      function resetToDemoSnapshot() {
         state = createDemoSnapshot();
+        isDemo = true;
+        switchMode('demo');
         selectedTraceId = state.traces[0]?.id || null;
         renderAll();
         setStatus('Source: Built-in Acme Cloud Demo Snapshot (Zero-Egress)');
-      });
+      }
+
+      document.getElementById('resetDemoBtn').addEventListener('click', resetToDemoSnapshot);
+      document.getElementById('returnDemoFromImportBtn')?.addEventListener('click', resetToDemoSnapshot);
 
       // Local Folder Picker
       document.getElementById('pickFolderBtn').addEventListener('click', async () => {
@@ -3653,7 +3943,12 @@
         if (state.sourceMode === 'github') {
           return 'GitHub Repository (Private Name Masked)';
         }
-        return out.replace(/acme-corp/gi, 'demo-org').replace(/platform-monorepo/gi, 'demo-monorepo');
+        if (state.sourceMode === 'import') {
+          return 'Imported Workspace (Private Name Masked)';
+        }
+        return state.isDemo
+          ? out.replace(/acme-corp/gi, 'demo-org').replace(/platform-monorepo/gi, 'demo-monorepo')
+          : out;
       }
 
       function drawRoundedRect(ctx, x, y, w, h, r) {
@@ -3726,7 +4021,7 @@
         const nativeCount = depts.filter((d) => d.hasNativeAgent).length;
         const maxCtx = depts.reduce((m, d) => Math.max(m, d.contextBytes || 0), 0);
         const failures = state.failures || [];
-        const displayTitle = maskPrivateName(state.repoName || 'Acme Cloud Demo Workspace', maskOn);
+        const displayTitle = maskPrivateName(state.repoName || (state.isDemo ? 'Acme Cloud Demo Workspace' : 'HarnessKit Workspace'), maskOn);
 
         // Header Row
         ctx.fillStyle = '#5b8cff';
@@ -3745,7 +4040,7 @@
         ctx.fillStyle = '#98a9d2';
         ctx.font = '500 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
         const modeLabel = model.mode === 'business' ? 'Business GTM Flywheel' : 'Repo Harness Flywheel';
-        ctx.fillText(`HarnessKit HUD · ${modeLabel} · Level ${state.maturityLevel ?? 7} (${state.maturityScore ?? 100}/100)`, 106, 88);
+        ctx.fillText(`HarnessKit HUD · ${modeLabel} · Level ${state.maturityLevel ?? 0} (${state.maturityScore ?? 0}/100)`, 106, 88);
 
         // Header Right Badges
         drawRoundedRect(ctx, 848, 50, 152, 34, 17);
@@ -3756,7 +4051,7 @@
         ctx.fillStyle = '#34d399';
         ctx.font = '700 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(`Level ${state.maturityLevel ?? 7} · ${state.maturityScore ?? 100}/100`, 924, 72);
+        ctx.fillText(`Level ${state.maturityLevel ?? 0} · ${state.maturityScore ?? 0}/100`, 924, 72);
 
         drawRoundedRect(ctx, 1010, 50, 142, 34, 17);
         ctx.fillStyle = maskOn ? 'rgba(167, 139, 250, 0.18)' : 'rgba(56, 189, 248, 0.16)';
@@ -3935,9 +4230,12 @@
         ctx.font = '700 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
         ctx.fillText('VERIFIED SHIPPED SURFACE', 532, 498);
 
+        const stopHook = getStopHookStatus(state);
         const versions = Array.isArray(state.shippedVersions) && state.shippedVersions.length
           ? state.shippedVersions
-          : ['Acme Core API v3.4.0', 'Acme Edge Gateway v2.1.0', 'Acme Policy Engine v1.8.0', 'Acme CLI v1.5.0'];
+          : state.isDemo
+            ? ['Acme Core API v3.4.0', 'Acme Edge Gateway v2.1.0', 'Acme Policy Engine v1.8.0', 'Acme CLI v1.5.0']
+            : [`${displayTitle} · ${countExecutedTasks(state)} Tasks · ${stopHook.label}`];
         ctx.fillStyle = '#eaf0ff';
         ctx.font = '600 13px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.fillText(versions.join(' · ').slice(0, 78), 532, 524);
@@ -4033,23 +4331,27 @@
         setStatus('Exported sanitized JSON snapshot (Tier 3 private data excluded).');
       });
 
+      function loadImportedSnapshot(parsed, fileName = 'snapshot.json') {
+        if (!parsed || typeof parsed !== 'object') throw new Error('Invalid JSON object');
+        const fallbackName = String(fileName || 'Imported Workspace').replace(/\.json$/i, '');
+        state = normalizeSnapshot(parsed, { sourceMode: 'import', fallbackName });
+        isDemo = false;
+        forceShowOnboarding = false;
+        switchMode('import');
+        selectedTraceId = state.traces[0]?.id || null;
+        renderAll();
+        const totalTasks = countExecutedTasks(state);
+        const stopHook = getStopHookStatus(state);
+        setStatus(`Source: Imported Snapshot "${state.repoName}" (${(state.subharnesses || []).length} sub-harnesses, ${totalTasks} tasks, ${(state.failures || []).length} failure gates, ${stopHook.label} — Zero-Egress)`);
+        return state;
+      }
+
       document.getElementById('importFileInput').addEventListener('change', async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
         try {
           const parsed = JSON.parse(await file.text());
-          if (!parsed || typeof parsed !== 'object') throw new Error('Invalid JSON object');
-          state = {
-            ...createDemoSnapshot(),
-            ...parsed,
-            sourceMode: 'import',
-            traces: Array.isArray(parsed.traces) && parsed.traces.length
-              ? parsed.traces
-              : deriveTracesFromSubharnesses(parsed.subharnesses || []),
-          };
-          selectedTraceId = state.traces[0]?.id || null;
-          renderAll();
-          setStatus(`Imported snapshot "${file.name}" (${(state.subharnesses || []).length} sub-harnesses, ${(state.failures || []).length} failure gates)`);
+          loadImportedSnapshot(parsed, file.name);
         } catch (err) {
           setStatus(`Import failed: ${err?.message || err}`);
         } finally {
