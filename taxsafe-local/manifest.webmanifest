@@ -1,0 +1,26 @@
+{
+  "name": "TaxSafe Local — Private PII Redactor",
+  "short_name": "TaxSafe Local",
+  "description": "Airplane-Mode safe, 100% browser-local text de-identification and round-trip name restoration utility for tax and accounting workflows.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#ffffff",
+  "background_color": "#f8fafc",
+  "categories": ["business", "finance", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

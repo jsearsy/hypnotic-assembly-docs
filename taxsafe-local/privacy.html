@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; form-action 'none';">
+  <title>Privacy Policy — TaxSafe Local | Hypnotic Assembly LLC</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body class="legal-page">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./index.html">
+        <img src="./icon-192.png" alt="TaxSafe Local Shield" width="28" height="28">
+        <span>TaxSafe Local</span>
+      </a>
+      <nav class="legal-nav">
+        <a href="./index.html">Back to Scrubber</a>
+        <a href="./eula.html">Terms &amp; EULA</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="legal-container">
+    <h1>Privacy Policy — TaxSafe Local</h1>
+    <p class="legal-meta">Effective Date: January 2, 2027 · Publisher: Hypnotic Assembly LLC (Pennsylvania, USA)</p>
+
+    <div class="cco-callout">
+      <strong>Important Technical Notice:</strong> TaxSafe Local is a technical, browser-local text de-identification utility provided by Hypnotic Assembly LLC. It does not provide tax advice, legal advice, Circular 230 compliance certification, or cybersecurity audit assurance, and is not affiliated with or endorsed by the IRS, Treasury, FTC, or AICPA.
+    </div>
+
+    <h2>1. Zero-Transmission Local Architecture</h2>
+    <p>TaxSafe Local executes 100% locally inside your web browser. Every page ships with an active browser Content Security Policy restricting outbound connections (<code>connect-src 'none'</code> and <code>form-action 'none'</code>) and loads zero third-party scripts, zero remote fonts, zero analytics pixels, and zero remote CDNs. Once cached, the application operates completely offline in Airplane Mode.</p>
+
+    <h2>2. Volatile In-Memory Session Vault (Zero Persistent Storage of Taxpayer Data)</h2>
+    <p>Any text you paste, files you drop (<code>.txt</code>, <code>.csv</code>, <code>.docx</code>, text-selectable <code>.pdf</code>), custom names you add, and reversible placeholder mappings (such as <code>[CLIENT_1]</code> or <code>[SSN_1]</code>) reside <strong>exclusively in temporary browser memory (RAM)</strong>.</p>
+    <ul>
+      <li>TaxSafe Local writes <strong>0 bytes</strong> of taxpayer text, document content, or token mappings to <code>localStorage</code>, <code>sessionStorage</code>, cookies, <code>IndexedDB</code>, or URL fragments.</li>
+      <li>Clicking <strong>Wipe Session Memory Now</strong>, refreshing the page, or closing the browser tab immediately clears the in-memory session vault.</li>
+    </ul>
+
+    <h2>3. Non-Sensitive Local Preferences Only</h2>
+    <p>To improve workstation convenience, TaxSafe Local may save strictly non-sensitive preferences in your browser's local storage: enabled/disabled detection category checkboxes, an optional firm display name for printable checklist headers, and an optional offline Firm Pack license key string. You can clear these preferences at any time via your browser settings.</p>
+
+    <h2>4. Local Redaction Proof Logs</h2>
+    <p>If you export a Local SHA-256 Redaction Proof Log (Firm Pack feature), the exported file is generated locally on your computer and contains only UTC timestamps, document labels, cryptographic SHA-256 hashes, and category counts. It never records raw SSNs, EINs, client names, or unredacted text.</p>
+
+    <h2>5. Zero Telemetry &amp; Zero Data Collection</h2>
+    <p>Hypnotic Assembly LLC does not collect, view, log, sell, or share any text, files, or usage telemetry from TaxSafe Local. If you purchase an optional Firm Pack license via Stripe Checkout, Stripe processes billing details under Stripe's privacy policy and Hypnotic Assembly LLC receives only standard invoicing details necessary to fulfill your offline license key and maintain accounting records.</p>
+
+    <h2>6. Zero Support PII Intake Policy</h2>
+    <div class="warning-callout">
+      <strong>Do NOT send taxpayer data to support:</strong> Do not email client tax returns, W-2s, SSNs, EINs, or unredacted screenshots to <a href="mailto:support@hypnoticassembly.com">support@hypnoticassembly.com</a>. Any unsolicited taxpayer PII received will be deleted unread.
+    </div>
+
+    <h2>7. Contact</h2>
+    <p>For general technical support or privacy inquiries (without client PII), contact Hypnotic Assembly LLC at <a href="mailto:support@hypnoticassembly.com">support@hypnoticassembly.com</a>.</p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p>TaxSafe Local is a technical, browser-local text de-identification utility provided by Hypnotic Assembly LLC. It does not provide tax advice, legal advice, Circular 230 compliance certification, or cybersecurity audit assurance, and is not affiliated with or endorsed by the IRS, Treasury, FTC, or AICPA.</p>
+      <p>Support (no client PII): <a href="mailto:support@hypnoticassembly.com">support@hypnoticassembly.com</a> · <a href="./index.html">App</a> · <a href="./eula.html">EULA</a></p>
+    </div>
+  </footer>
+</body>
+</html>

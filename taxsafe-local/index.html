@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; form-action 'none';">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="TaxSafe Local — Airplane-Mode safe, browser-local PII redactor and round-trip name restorer for tax and accounting workflows.">
+  <title>TaxSafe Local — Local PII Redactor &amp; Round-Trip Scrubber</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img src="./icon-192.png" alt="TaxSafe Local Shield" width="32" height="32">
+        <div>
+          <span>TaxSafe Local</span>
+          <span class="brand-sub">Private Local Scrubber &amp; Round-Trip Restorer</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="status-pill-wrap">
+          <button type="button" id="airplanePill" class="status-pill" aria-expanded="false" aria-controls="airplaneTooltip">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="airplanePillText">Airplane-Mode Safe · 0 Bytes Leave Your Computer</span>
+          </button>
+          <div id="airplaneTooltip" class="status-tooltip hidden" role="tooltip">
+            <strong>100% Local Proof:</strong> Unplug Wi-Fi or turn on Airplane Mode right now—this tool still works 100% locally inside your browser with zero network requests and zero cloud storage.
+          </div>
+        </div>
+
+        <button type="button" id="installPwaBtn" class="btn btn-outline btn-sm">Pin to Taskbar / Dock</button>
+        <a href="#firmPackSection" class="btn btn-outline btn-sm" id="firmPackJumpBtn">Firm Pack ($199)</a>
+        <button type="button" id="wipeTopBtn" class="btn btn-danger btn-sm">Wipe Session Memory Now</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="ccoBanner" class="cco-banner" role="note">
+    <div class="cco-banner-inner">
+      <span>
+        <strong>Notice:</strong> TaxSafe Local is a technical, browser-local text de-identification utility provided by Hypnotic Assembly LLC. It does not provide tax advice, legal advice, Circular 230 compliance certification, or cybersecurity audit assurance, and is not affiliated with or endorsed by the IRS, Treasury, FTC, or AICPA. Always review text before sharing with any AI tool.
+      </span>
+      <button type="button" id="dismissCcoBannerBtn" class="cco-banner-close">Understood</button>
+    </div>
+  </div>
+
+  <main class="workspace">
+    <!-- Steps 1 & 2 Side-by-Side -->
+    <div class="two-col">
+      <!-- STEP 1 -->
+      <section class="card" aria-labelledby="step1Title">
+        <div class="card-header">
+          <h1 id="step1Title" class="step-title">
+            <span class="step-badge">1</span>
+            <span>Paste Text or Drop a File</span>
+          </h1>
+          <button type="button" id="trySampleBtn" class="btn btn-primary btn-sm">
+            Try Sample W-2 / Client Email
+          </button>
+        </div>
+
+        <div id="dropZone" class="drop-zone">
+          <div>
+            <strong>Drop a file here</strong> (.txt &amp; .csv free · .docx &amp; text-.pdf with Firm Pack)
+          </div>
+          <label class="btn btn-outline btn-sm" for="fileInput">Choose File</label>
+          <input type="file" id="fileInput" class="hidden" accept=".txt,.csv,.docx,.pdf" multiple>
+        </div>
+
+        <div id="fileNotice" class="file-notice hidden" role="status"></div>
+
+        <textarea
+          id="rawInput"
+          class="text-input"
+          placeholder="Paste a client email, W-2/1099 summary, or meeting notes here — or click 'Try Sample W-2 / Client Email' above..."
+          aria-label="Original text to scrub locally"
+        ></textarea>
+
+        <div class="chip-bar">
+          <label class="chip-bar-label" for="customNameInput">Add Extra Names to Hide (type a surname, spouse, or business name and press Enter)</label>
+          <div class="chip-input-row">
+            <input type="text" id="customNameInput" class="chip-input" placeholder="e.g. Smith, Acme Bakery LLC">
+            <button type="button" id="addCustomNameBtn" class="btn btn-outline btn-sm">Add Name</button>
+          </div>
+          <div id="customChipsList" class="chips-list" aria-live="polite"></div>
+        </div>
+
+        <div>
+          <div class="preview-hint">
+            <strong>Detected Items Highlight:</strong> Click any extra unhighlighted word below to hide it immediately.
+          </div>
+          <div id="highlightPreview" class="preview-box" aria-live="polite">
+            <span class="preview-hint">Detected SSNs, EINs, routing/account numbers, DOBs, and client names will highlight here in real time.</span>
+          </div>
+        </div>
+
+        <details class="prefs-details">
+          <summary>Choose Categories to Hide (saved as non-sensitive preferences)</summary>
+          <div class="prefs-grid">
+            <label><input type="checkbox" data-ui-group="tax_ids" checked> Tax IDs (SSN, EIN, ITIN, PTIN)</label>
+            <label><input type="checkbox" data-ui-group="banking" checked> Bank &amp; Routing Numbers</label>
+            <label><input type="checkbox" data-ui-group="personal" checked> Dates of Birth</label>
+            <label><input type="checkbox" data-ui-group="names" checked> Client &amp; Business Names</label>
+            <label><input type="checkbox" data-ui-group="contact" checked> Email, Phone &amp; Addresses</label>
+            <label><input type="checkbox" data-ui-group="secrets" checked> Passwords &amp; Portal Keys</label>
+          </div>
+        </details>
+      </section>
+
+      <!-- STEP 2 -->
+      <section class="card" aria-labelledby="step2Title">
+        <div class="card-header">
+          <h2 id="step2Title" class="step-title">
+            <span class="step-badge">2</span>
+            <span>Safe Text Ready for ChatGPT / Claude</span>
+          </h2>
+          <span id="verifyPill" class="verify-pill empty">0 Identifiers Hidden · Ready</span>
+        </div>
+
+        <textarea
+          id="safeOutput"
+          class="text-input text-output"
+          readonly
+          placeholder="Your scrubbed text with reversible codes like [CLIENT_1] and [SSN_1] will appear here automatically..."
+          aria-label="Safe scrubbed text ready to copy"
+        ></textarea>
+
+        <div class="action-row">
+          <button type="button" id="copySafeBtn" class="btn btn-blue btn-lg">
+            Copy Safe Text for ChatGPT / Claude
+          </button>
+          <span id="sessionVaultCount" class="preview-hint">Session Memory: 0 unique items in temporary RAM</span>
+        </div>
+
+        <div class="irc-box" role="note">
+          <strong>Shared Responsibility Notice (IRC §7216 &amp; FTC Safeguards):</strong> Automated pattern detection cannot guarantee 100% detection of every unique name, account number, or context clue. You remain solely responsible for visually reviewing scrubbed output before pasting into any third-party AI service and for obtaining written taxpayer consent under IRC §7216 / Rev. Proc. 2013-14 whenever required.
+        </div>
+
+        <div class="sub-card">
+          <h3>Active Session Codes (Temporary RAM Only)</h3>
+          <p id="tokenSummaryText">No sensitive items are currently held in memory. Closing or refreshing this tab clears everything automatically.</p>
+          <div id="tokenChipsList" class="chips-list"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- STEP 3 -->
+    <section class="card" aria-labelledby="step3Title">
+      <div class="card-header">
+        <h2 id="step3Title" class="step-title">
+          <span class="step-badge">3</span>
+          <span>Paste AI Reply Here → Restore Real Names Locally</span>
+        </h2>
+        <button type="button" id="wipeStep3Btn" class="btn btn-danger btn-sm">Wipe Session Memory Now</button>
+      </div>
+
+      <div class="restore-grid">
+        <div>
+          <label class="chip-bar-label" for="aiReplyInput">Paste ChatGPT / Claude Draft (containing [CLIENT_1], [EIN_1], etc.)</label>
+          <textarea
+            id="aiReplyInput"
+            class="text-input"
+            style="min-height:170px;margin-top:6px;"
+            placeholder="Paste your AI-drafted client email or summary here, then click 'Restore Real Names Locally'..."
+          ></textarea>
+        </div>
+
+        <div>
+          <label class="chip-bar-label" for="restoredOutput">Restored Draft (Ready for Outlook / Practice Software)</label>
+          <textarea
+            id="restoredOutput"
+            class="text-input text-output"
+            style="min-height:170px;margin-top:6px;"
+            readonly
+            placeholder="Your restored draft with real names and numbers reinserted strictly on your computer will appear here..."
+          ></textarea>
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button type="button" id="restoreBtn" class="btn btn-primary btn-lg">Restore Real Names Locally</button>
+        <button type="button" id="copyRestoredBtn" class="btn btn-outline">Copy Restored Draft</button>
+        <span id="restoreStatus" class="preview-hint"></span>
+      </div>
+    </section>
+
+    <!-- FIRM PACK ($199) OFFLINE UNLOCK -->
+    <section id="firmPackSection" class="card firm-card" aria-labelledby="firmPackTitle">
+      <div class="card-header">
+        <div>
+          <h2 id="firmPackTitle" class="step-title">
+            <span>Firm Pack ($199 / Tax Season · One-Time Payment, No Auto-Renewal · Unlimited Firm Workstations)</span>
+          </h2>
+          <p class="preview-hint" style="margin:4px 0 0;">
+            100% offline license unlock — verifies right inside your browser in Airplane Mode with zero account and zero server check-ins.
+          </p>
+        </div>
+        <span id="firmPackBadge" class="firm-badge">Free Mode Active</span>
+      </div>
+
+      <div class="inline-field">
+        <input type="text" id="licenseKeyInput" placeholder="Enter offline Firm Pack key (TXS-FIRM-...)" aria-label="Firm Pack License Key">
+        <input type="text" id="firmNameInput" placeholder="Optional Firm Display Name (for printable checklists)" aria-label="Firm Display Name">
+        <button type="button" id="unlockFirmBtn" class="btn btn-primary btn-sm">Verify Key Offline</button>
+        <button type="button" id="clearLicenseBtn" class="btn btn-outline btn-sm hidden">Lock / Clear Key</button>
+      </div>
+      <div id="licenseStatusMsg" class="preview-hint"></div>
+
+      <div id="firmToolsGrid" class="firm-tools-grid locked-overlay">
+        <!-- Tool 1: Batch & .docx/.pdf -->
+        <div class="sub-card">
+          <h3>Multi-File Batch Scrub (.docx, .pdf, .csv, .txt)</h3>
+          <p>Drop multiple client documents at once to scrub them locally in one pass. Scanned image PDFs display an automatic OCR reminder.</p>
+          <div class="action-row">
+            <label class="btn btn-outline btn-sm" for="batchFileInput">Select Multiple Files</label>
+            <input type="file" id="batchFileInput" class="hidden" accept=".txt,.csv,.docx,.pdf" multiple>
+          </div>
+          <div id="batchSummary" class="preview-hint">0 files queued in this session.</div>
+        </div>
+
+        <!-- Tool 2: Local SHA-256 Proof Log -->
+        <div class="sub-card">
+          <h3>Local SHA-256 Redaction Proof Log</h3>
+          <p>Records only timestamps, cryptographic document hashes, and category counts — <strong>never raw taxpayer PII</strong>.</p>
+          <div id="proofLogCount" class="preview-hint">0 proof entries recorded this session.</div>
+          <div class="action-row">
+            <button type="button" id="exportProofCsvBtn" class="btn btn-outline btn-sm">Download Proof CSV</button>
+            <button type="button" id="printProofBtn" class="btn btn-outline btn-sm">Print Proof Report</button>
+          </div>
+        </div>
+
+        <!-- Tool 3: 3 Starter Checklists -->
+        <div class="sub-card">
+          <h3>3 Editable Starter Firm Checklists</h3>
+          <div class="watermark-note">STARTER TEMPLATE — REVIEW WITH QUALIFIED TAX/LEGAL COUNSEL BEFORE ADOPTING.</div>
+          <div class="action-row">
+            <button type="button" class="btn btn-outline btn-sm checklist-btn" data-template="ai-acceptable-use">AI Acceptable-Use</button>
+            <button type="button" class="btn btn-outline btn-sm checklist-btn" data-template="wisp-ai-addendum">WISP AI Addendum</button>
+            <button type="button" class="btn btn-outline btn-sm checklist-btn" data-template="irc-7216-workflow">§7216 Workflow Ref</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Preview Modal for Starter Checklists & Install Help -->
+  <div id="modalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="card-header">
+        <h3 id="modalTitle" style="margin:0;font-size:18px;"></h3>
+        <button type="button" id="modalCloseBtn" class="btn btn-outline btn-sm">Close</button>
+      </div>
+      <div id="modalWatermark" class="watermark-note hidden">
+        STARTER TEMPLATE — REVIEW WITH QUALIFIED TAX/LEGAL COUNSEL BEFORE ADOPTING.
+      </div>
+      <div id="modalBody"></div>
+      <div id="modalActions" class="action-row"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p>
+        <strong>Circular 230 / Non-Legal / Non-Tax-Advice Disclaimer:</strong> TaxSafe Local is a technical, browser-local text de-identification utility provided by Hypnotic Assembly LLC. It does not provide tax advice, legal advice, Circular 230 compliance certification, or cybersecurity audit assurance, and is not affiliated with or endorsed by the IRS, Treasury, FTC, or AICPA.
+      </p>
+      <p>
+        <strong>Zero Support PII Intake:</strong> Do not email client tax returns, W-2s, SSNs, EINs, or unredacted screenshots to <a href="mailto:support@hypnoticassembly.com">support@hypnoticassembly.com</a>. Any unsolicited taxpayer PII received will be deleted unread.
+      </p>
+      <p>
+        © 2027 Hypnotic Assembly LLC · <a href="./privacy.html">Privacy Policy</a> · <a href="./eula.html">Terms &amp; EULA</a> · Support: <a href="mailto:support@hypnoticassembly.com">support@hypnoticassembly.com</a>
+      </p>
+    </div>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
