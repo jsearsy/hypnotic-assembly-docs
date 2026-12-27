@@ -1,5 +1,5 @@
-/* HarnessKit Cutaway Campus HUD — Strict Cache-First Same-Origin Service Worker */
-const CACHE_NAME = 'spatial-hud-v4';
+/* HarnessKit Cutaway Campus HUD v5 — Strict Same-Origin App Shell Cache (NEVER caches GitHub API responses) */
+const CACHE_NAME = 'spatial-hud-v5';
 const APP_SHELL = [
   './',
   './index.html',
@@ -36,8 +36,8 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  // Strictly refuse to proxy or cache any cross-origin request (Zero-Egress guarantee)
-  if (url.origin !== self.location.origin) {
+  // Strictly network-only for cross-origin & api.github.com calls — PAT-authenticated responses are NEVER cached!
+  if (url.origin !== self.location.origin || url.hostname === 'api.github.com') {
     return;
   }
 

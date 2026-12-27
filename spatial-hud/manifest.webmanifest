@@ -1,7 +1,7 @@
 {
   "name": "HarnessKit Cutaway Campus HUD",
   "short_name": "Cutaway HUD",
-  "description": "Zero-egress vertical architectural cutaway HUD & time-series flight recorder (Acme Cloud Demo).",
+  "description": "Zero-egress vertical architectural cutaway HUD & time-series flight recorder with browser-local private repo sync.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
