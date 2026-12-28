@@ -14,8 +14,9 @@ import {
   TAX_PII_RULES,
 } from './taxRules.mjs';
 import { VolatileVault } from './volatileVault.mjs';
+import { sha256Hex as sha256HexPureJS } from './ha-evidence.mjs';
 
-export const ENGINE_VERSION = '1.0.0';
+export const ENGINE_VERSION = '3.0.0';
 export const DEFAULT_ENTROPY_THRESHOLD = 4.2;
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -83,7 +84,11 @@ export function shannonEntropy(value) {
  */
 export async function sha256Hex(input) {
   const bytes = typeof input === 'string' ? redactorTextEncoder.encode(input) : input;
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) {
+    return sha256HexPureJS(bytes);
+  }
+  const digest = await subtle.digest('SHA-256', bytes);
   const view = new Uint8Array(digest);
   let hex = '';
   for (let i = 0; i < view.length; i += 1) {
@@ -305,7 +310,7 @@ export function scrubText(text, options = {}) {
 
   for (const customTerm of cleanedCustom) {
     const escaped = escapeRegExp(customTerm);
-    const re = new RegExp(`(?<![A-Za-z0-9])${escaped}(?![A-Za-z0-9])`, 'gi');
+    const re = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'giu');
     let match;
     while ((match = re.exec(text)) !== null) {
       const rawValue = match[0];
@@ -351,7 +356,7 @@ export function scrubText(text, options = {}) {
 
       let start = match.index;
       if (rule.group > 0) {
-        const innerOffset = fullMatch.indexOf(rawValue);
+        const innerOffset = fullMatch.lastIndexOf(rawValue);
         if (innerOffset === -1) continue;
         start += innerOffset;
       }
@@ -394,7 +399,7 @@ export function scrubText(text, options = {}) {
     const uniqueDiscovered = Array.from(new Set(discoveredEntityNames)).sort((a, b) => b.length - a.length);
     for (const name of uniqueDiscovered) {
       if (isAllowlisted(name, allowMatchers)) continue;
-      const re = new RegExp(`(?<![A-Za-z0-9])${escapeRegExp(name)}(?![A-Za-z0-9])`, 'g');
+      const re = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(name)}(?![\\p{L}\\p{N}])`, 'gu');
       let match;
       while ((match = re.exec(text)) !== null) {
         const rawValue = match[0];

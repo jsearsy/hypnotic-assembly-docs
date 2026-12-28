@@ -10,6 +10,15 @@
  *    non-IRS-endorsed disclaimer and support@hypnoticassembly.com contact.
  */
 
+import {
+  GENESIS_PREV_HASH,
+  SPEC_VERSION as HA_EVIDENCE_SPEC_VERSION,
+  createEvidenceBundle,
+  createEvidenceReceipt,
+  sha256Hex as haSha256Hex,
+  verifyEvidenceBundle,
+} from './ha-evidence.mjs';
+
 export const STARTER_TEMPLATE_WATERMARK =
   'STARTER TEMPLATE — REVIEW WITH QUALIFIED TAX/LEGAL COUNSEL BEFORE ADOPTING.';
 
@@ -19,8 +28,14 @@ export const CIRCULAR_230_DISCLAIMER =
 export const IRC_7216_SHARED_RESPONSIBILITY_NOTICE =
   'Shared Responsibility Notice (IRC §7216 & FTC Safeguards): Automated pattern detection cannot guarantee 100% detection of every unique name, account number, or context clue. You remain solely responsible for visually reviewing scrubbed output before pasting into any third-party AI service and for obtaining written taxpayer consent under IRC §7216 / Rev. Proc. 2013-14 whenever required.';
 
+export const IRS_OPR_2026_19_GUIDANCE_NOTE =
+  'IRS OPR Guidance Note (2026-19): IRS Office of Professional Responsibility guidance does not impose a blanket ban on AI tools, but emphasizes practitioner competence, due diligence, independent verification of AI outputs, and safeguarding client confidentiality under Circular 230 and IRC §7216.';
+
 export const ZERO_SUPPORT_PII_NOTICE =
   'Do not email client tax returns, W-2s, SSNs, EINs, or unredacted screenshots to support@hypnoticassembly.com. Any unsolicited taxpayer PII received will be deleted unread.';
+
+export const STRICT_EXPORT_HTML_CSP =
+  "default-src 'none'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none';";
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -116,7 +131,7 @@ export function formatProofLogHtml(entries = [], firmName = '') {
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';">
+<meta http-equiv="Content-Security-Policy" content="${STRICT_EXPORT_HTML_CSP}">
 <title>TaxSafe Local — Local Redaction Proof Log</title>
 <style>
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; margin: 32px; line-height: 1.5; }
@@ -152,6 +167,168 @@ export function formatProofLogHtml(entries = [], firmName = '') {
   </footer>
 </body>
 </html>`;
+}
+
+const HEX_64_PATTERN = /^[0-9a-f]{64}$/i;
+
+function normalizeSha256(value, fallbackSeed) {
+  if (typeof value === 'string' && HEX_64_PATTERN.test(value.trim())) {
+    return value.trim().toLowerCase();
+  }
+  return haSha256Hex(String(fallbackSeed ?? ''));
+}
+
+function classifySafeDocumentKind(documentLabel, action = '') {
+  if (action === 'taxsafe.pdf.raster_burn') return 'raster-burn-pdf';
+  const raw = String(documentLabel || '').trim();
+  if (!raw || raw === 'Pasted Text') return 'pasted-text';
+  if (raw === 'Sample W-2 / Client Email (Synthetic)') return 'synthetic-sample';
+  const extMatch = raw.match(/\.([a-z0-9]{1,8})(?:\s|\)|$)/i);
+  if (extMatch) return `uploaded-${extMatch[1].toLowerCase()}`;
+  return 'uploaded-file';
+}
+
+function sanitizeRuleCounts(countsByRule) {
+  const out = {};
+  if (!countsByRule || typeof countsByRule !== 'object') return out;
+  for (const [k, v] of Object.entries(countsByRule)) {
+    const cleanKey = String(k).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64);
+    if (cleanKey) out[cleanKey] = Number(v || 0);
+  }
+  return out;
+}
+
+/**
+ * Build a privacy-firewalled, SHA-256 hash-chained `HA-EVIDENCE-v1` proof bundle
+ * (`pillar: "TAXSAFE"`, `emitter: "taxsafe-local"`) with Merkle root and hashed document IDs.
+ *
+ * Security Invariant:
+ * - NEVER emits raw uploaded filenames (e.g. `Doe_John_2026_W2.pdf`), emails, SSNs, EINs, or raw PII.
+ * - Any firmName provided is hashed into a pseudonymous workstation actor ID.
+ * - Validated end-to-end by `ha-evidence.mjs` Privacy & Zero-Secret Firewall.
+ *
+ * @param {Array<object>} [entries=[]]
+ * @param {{ firmName?: string, actor?: string, createdAt?: string }} [options={}]
+ * @returns {object}
+ */
+export function buildHaEvidenceProofBundle(entries = [], options = {}) {
+  const createdAt = options.createdAt || new Date().toISOString();
+  const firmNameRaw = String(options.firmName || '').trim();
+  const actor =
+    typeof options.actor === 'string' && options.actor.trim() && !options.actor.includes('@')
+      ? options.actor.trim()
+      : firmNameRaw
+        ? `taxsafe-firm:${haSha256Hex(firmNameRaw).slice(0, 12)}`
+        : 'taxsafe-local-workstation';
+
+  const receipts = [];
+  let prevHash = GENESIS_PREV_HASH;
+
+  if (!Array.isArray(entries) || entries.length === 0) {
+    const receipt = createEvidenceReceipt({
+      pillar: 'TAXSAFE',
+      emitter: 'taxsafe-local',
+      timestamp: createdAt,
+      actor,
+      action: 'taxsafe.session.attest',
+      verdict: 'ATTESTED',
+      prevHash,
+      controls: ['CIRCULAR-230', 'IRC-7216', 'FTC-SAFEGUARDS', 'ZERO-EGRESS-CSP'],
+      summary: 'Zero-egress TaxSafe Local workstation session attestation (0 raw PII recorded)',
+      metrics: { totalRedacted: 0, eventCount: 0 },
+      metadata: {
+        documentKind: 'session-attestation',
+        documentIdSha256: haSha256Hex(`session:${createdAt}`),
+        engineVersion: '3.0.0',
+      },
+    });
+    receipts.push(receipt);
+  } else {
+    for (let i = 0; i < entries.length; i += 1) {
+      const e = entries[i] || {};
+      const timestamp = e.timestampUtc || createdAt;
+      const action =
+        typeof e.action === 'string' && e.action.trim()
+          ? e.action.trim()
+          : 'taxsafe.document.redacted';
+      const originalSha256 = normalizeSha256(e.originalSha256, `orig:${i}:${timestamp}`);
+      const redactedSha256 = normalizeSha256(e.redactedSha256, `redacted:${i}:${timestamp}`);
+      // Deterministic hashed document identifier — NEVER stores raw filename
+      const documentIdSha256 = haSha256Hex(
+        `taxsafe-doc:${originalSha256}:${classifySafeDocumentKind(e.documentLabel, action)}`
+      );
+      const documentKind = classifySafeDocumentKind(e.documentLabel, action);
+      const countsByRule = sanitizeRuleCounts(e.countsByRule);
+      const totalRedacted = Number(e.totalRedacted || 0);
+
+      const metrics = {
+        totalRedacted,
+        ruleCategoryCount: Object.keys(countsByRule).length,
+      };
+      if (e.rasterBurn && typeof e.rasterBurn === 'object') {
+        metrics.rasterScale = Number(e.rasterBurn.scale || 2);
+        metrics.pageCount = Number(e.rasterBurn.pageCount || 1);
+        metrics.redactedBarCount = Number(e.rasterBurn.redactedBarCount || 0);
+        metrics.pdfTextChars = 0;
+      }
+
+      const receipt = createEvidenceReceipt({
+        pillar: 'TAXSAFE',
+        emitter: 'taxsafe-local',
+        timestamp,
+        actor,
+        action,
+        verdict: 'PASS',
+        prevHash,
+        artifactSha256: redactedSha256,
+        controls: ['CIRCULAR-230', 'IRC-7216', 'FTC-SAFEGUARDS', 'ZERO-EGRESS-CSP'],
+        summary:
+          action === 'taxsafe.pdf.raster_burn'
+            ? `Flattened 2x raster-burn PDF exported (0-char text layer, ${totalRedacted} pattern matches hidden)`
+            : `Local zero-egress redaction (${totalRedacted} pattern matches hidden; zero raw PII recorded)`,
+        metrics,
+        metadata: {
+          documentIdSha256,
+          documentKind,
+          originalSha256,
+          redactedSha256,
+          countsByRule,
+          engineVersion: String(e.engineVersion || '3.0.0'),
+        },
+      });
+      receipts.push(receipt);
+      prevHash = receipt.receiptHash;
+    }
+  }
+
+  return createEvidenceBundle(receipts, {
+    issuer: 'hypnotic-assembly',
+    createdAt,
+    metadata: {
+      product: 'taxsafe-local',
+      productVersion: '3.0.0',
+      specVersion: HA_EVIDENCE_SPEC_VERSION,
+      zeroEgress: true,
+      zeroRawPii: true,
+    },
+  });
+}
+
+/**
+ * Serialize a TaxSafe Local `HA-EVIDENCE-v1` proof bundle as formatted JSON (zero raw PII).
+ * @param {Array<object>} [entries=[]]
+ * @param {{ firmName?: string, actor?: string, createdAt?: string }} [options={}]
+ * @returns {string}
+ */
+export function formatHaEvidenceProofJson(entries = [], options = {}) {
+  return `${JSON.stringify(buildHaEvidenceProofBundle(entries, options), null, 2)}\n`;
+}
+
+/**
+ * Verify a TaxSafe Local `HA-EVIDENCE-v1` proof bundle offline (chain, Merkle root, digest, privacy firewall).
+ */
+export async function verifyTaxSafeEvidenceBundle(bundle, publicKeyInput = null, options = {}) {
+  return verifyEvidenceBundle(bundle, publicKeyInput, options);
 }
 
 /**
@@ -319,7 +496,7 @@ export function renderChecklistHtml(templateId, firmName = '[Insert Firm Name]')
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';">
+<meta http-equiv="Content-Security-Policy" content="${STRICT_EXPORT_HTML_CSP}">
 <title>${escapeHtml(tpl.title)}</title>
 <style>
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; margin: 28px; line-height: 1.55; }

@@ -17,10 +17,15 @@ import {
 } from './lib/redactorEngine.mjs';
 import { VolatileVault } from './lib/volatileVault.mjs';
 import { parseLocalFile } from './lib/fileParsers.mjs';
+import {
+  extractPdfTextChars,
+  renderRedactedPagesToRasterPdf,
+} from './lib/pdfRasterBurn.mjs';
 import { verifyFirmLicenseKey } from './lib/licenseOffline.mjs';
 import {
   STARTER_CHECKLISTS,
   STARTER_TEMPLATE_WATERMARK,
+  formatHaEvidenceProofJson,
   formatProofLogCsv,
   formatProofLogHtml,
   renderChecklistHtml,
@@ -29,12 +34,21 @@ import {
 
 const PREFS_STORAGE_KEY = 'taxsafe_prefs_v1';
 
+// Set to your live Paddle Merchant of Record checkout link once Hypnotic Assembly LLC activates (Jan 3, 2027).
+// Keeping this empty pre-launch opens a 100% offline pre-launch purchase info modal with zero external URLs.
+const FIRM_PACK_CHECKOUT_URL = '';
+
+const SCRUB_DEBOUNCE_MS = 250;
+
 // Strict RAM-only state (destroyed on wipe() or tab close)
 const state = {
   vault: new VolatileVault(),
   customNames: [],
   lastResult: null,
   lastDocumentLabel: 'Pasted Text',
+  batchModeActive: false,
+  batchDocs: [],
+  scrubDebounceTimer: null,
   proofEntries: [],
   firmUnlocked: false,
   firmClaims: null,
@@ -63,6 +77,8 @@ const el = {
   safeOutput: document.getElementById('safeOutput'),
   verifyPill: document.getElementById('verifyPill'),
   copySafeBtn: document.getElementById('copySafeBtn'),
+  exportRasterPdfBtn: document.getElementById('exportRasterPdfBtn'),
+  rasterPdfStatus: document.getElementById('rasterPdfStatus'),
   sessionVaultCount: document.getElementById('sessionVaultCount'),
   tokenSummaryText: document.getElementById('tokenSummaryText'),
   tokenChipsList: document.getElementById('tokenChipsList'),
@@ -72,6 +88,8 @@ const el = {
   copyRestoredBtn: document.getElementById('copyRestoredBtn'),
   restoreStatus: document.getElementById('restoreStatus'),
   firmPackBadge: document.getElementById('firmPackBadge'),
+  buyFirmPackBtn: document.getElementById('buyFirmPackBtn'),
+  buyFirmPackNote: document.getElementById('buyFirmPackNote'),
   firmToolsGrid: document.getElementById('firmToolsGrid'),
   licenseKeyInput: document.getElementById('licenseKeyInput'),
   firmNameInput: document.getElementById('firmNameInput'),
@@ -83,12 +101,15 @@ const el = {
   proofLogCount: document.getElementById('proofLogCount'),
   exportProofCsvBtn: document.getElementById('exportProofCsvBtn'),
   printProofBtn: document.getElementById('printProofBtn'),
+  exportHaEvidenceBtn: document.getElementById('exportHaEvidenceBtn'),
   modalBackdrop: document.getElementById('modalBackdrop'),
   modalTitle: document.getElementById('modalTitle'),
   modalWatermark: document.getElementById('modalWatermark'),
   modalBody: document.getElementById('modalBody'),
   modalActions: document.getElementById('modalActions'),
   modalCloseBtn: document.getElementById('modalCloseBtn'),
+  privacyLink: document.getElementById('privacyLink'),
+  eulaLink: document.getElementById('eulaLink'),
   toast: document.getElementById('toast'),
 };
 
@@ -155,8 +176,117 @@ function updateAirplaneBadge() {
     : 'Airplane-Mode Safe · 0 Bytes Leave Your Computer';
 }
 
+/* ---------------- Local Clipboard Helper (HTTPS + file:// Safe) ---------------- */
+async function copyTextLocally(text, fallbackInputEl = null) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to execCommand('copy') in non-secure file:// contexts
+    }
+  }
+  if (fallbackInputEl && typeof fallbackInputEl.select === 'function') {
+    try {
+      fallbackInputEl.focus();
+      fallbackInputEl.select();
+      return Boolean(document.execCommand('copy'));
+    } catch {
+      // Fall through to temporary off-screen textarea
+    }
+  }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.position = 'fixed';
+  ta.style.top = '-9999px';
+  ta.style.left = '-9999px';
+  document.body.appendChild(ta);
+  ta.select();
+  let copied = false;
+  try {
+    copied = Boolean(document.execCommand('copy'));
+  } catch {
+    copied = false;
+  } finally {
+    ta.value = '';
+    ta.remove();
+  }
+  return copied;
+}
+
 /* ---------------- Core Scrub & Highlight Rendering ---------------- */
+function scheduleScrub() {
+  clearTimeout(state.scrubDebounceTimer);
+  state.scrubDebounceTimer = setTimeout(() => {
+    state.scrubDebounceTimer = null;
+    runScrub();
+  }, SCRUB_DEBOUNCE_MS);
+}
+
+async function runBatchScrub(recordProofs = false) {
+  clearTimeout(state.scrubDebounceTimer);
+  state.scrubDebounceTimer = null;
+
+  const disabledGroups = getDisabledUiGroups();
+  const nextVault = VolatileVault.createCleanSuccessor(state.vault);
+  const outputs = [];
+  let totalMatches = 0;
+
+  for (let i = 0; i < state.batchDocs.length; i += 1) {
+    const doc = state.batchDocs[i];
+    const res = scrubText(doc.text, {
+      vault: nextVault,
+      customNames: state.customNames,
+      disabledUiGroups: disabledGroups,
+      includeSecrets: !disabledGroups.includes('secrets'),
+      enableEntropy: !disabledGroups.includes('secrets'),
+    });
+    totalMatches += res.totalRedacted;
+    if (recordProofs) {
+      await recordProofEntry(doc.text, res, doc.safeLabel);
+    }
+    outputs.push(
+      `===== Document ${i + 1} (${doc.ext ? `.${doc.ext}` : 'file'} · ${res.totalRedacted} pattern matches hidden) =====\n${res.redactedText}`
+    );
+  }
+
+  nextVault.finalizeCleanPass();
+  state.vault.wipe();
+  state.vault = nextVault;
+
+  state.lastResult = null;
+  state.lastDocumentLabel = 'Batch Documents';
+  el.rawInput.value = '';
+  el.safeOutput.value = outputs.join('\n\n');
+
+  if (totalMatches > 0) {
+    el.verifyPill.textContent = `${totalMatches} Pattern Matches Hidden · Visually Review Before Pasting`;
+    el.verifyPill.classList.remove('empty');
+  } else {
+    el.verifyPill.textContent = '0 Sensitive Identifiers Detected';
+    el.verifyPill.classList.add('empty');
+  }
+
+  el.highlightPreview.textContent = '';
+  const batchHint = document.createElement('span');
+  batchHint.className = 'preview-hint';
+  batchHint.textContent = `Batch mode active (${state.batchDocs.length} local documents scrubbed in RAM). Adding extra names or toggling categories re-scrubs all batch files automatically.`;
+  el.highlightPreview.appendChild(batchHint);
+
+  el.batchSummary.textContent = `Scrubbed ${state.batchDocs.length} file(s) locally in RAM (${totalMatches} total pattern matches hidden).`;
+  renderVaultSummary();
+}
+
 function runScrub() {
+  clearTimeout(state.scrubDebounceTimer);
+  state.scrubDebounceTimer = null;
+
+  if (state.batchModeActive && state.batchDocs.length > 0) {
+    void runBatchScrub(false);
+    return;
+  }
+
   const text = el.rawInput.value;
   if (!text) {
     state.lastResult = null;
@@ -168,13 +298,19 @@ function runScrub() {
     return;
   }
 
+  const disabledGroups = getDisabledUiGroups();
+  // Rebuild a clean per-document vault so aborted partial keystrokes never linger in RAM
+  const nextVault = VolatileVault.createCleanSuccessor(state.vault);
   const result = scrubText(text, {
-    vault: state.vault,
+    vault: nextVault,
     customNames: state.customNames,
-    disabledUiGroups: getDisabledUiGroups(),
-    includeSecrets: !getDisabledUiGroups().includes('secrets'),
-    enableEntropy: !getDisabledUiGroups().includes('secrets'),
+    disabledUiGroups: disabledGroups,
+    includeSecrets: !disabledGroups.includes('secrets'),
+    enableEntropy: !disabledGroups.includes('secrets'),
   });
+  nextVault.finalizeCleanPass();
+  state.vault.wipe();
+  state.vault = nextVault;
 
   state.lastResult = result;
   el.safeOutput.value = result.redactedText;
@@ -307,11 +443,11 @@ function addCustomName(raw) {
 }
 
 /* ---------------- Local Proof Recording (Zero Raw PII) ---------------- */
-async function recordProofEntry(originalText, scrubResult, label) {
+async function recordProofEntry(originalText, scrubResult, label, extra = {}) {
   if (!scrubResult || !originalText) return;
   try {
     const proof = await computeRedactionProof(originalText, scrubResult, label);
-    state.proofEntries.push(proof);
+    state.proofEntries.push({ ...proof, ...extra });
     el.proofLogCount.textContent = `${state.proofEntries.length} proof entries recorded this session (hashes & counts only).`;
   } catch {
     // Non-fatal
@@ -324,8 +460,7 @@ async function handleIncomingFiles(fileList, isBatchMode = false) {
   if (files.length === 0) return;
 
   showFileNotice('');
-  const outputs = [];
-  let processed = 0;
+  const parsedBatchDocs = [];
 
   for (const file of files) {
     const ext = (file.name.split('.').pop() || '').toLowerCase();
@@ -343,17 +478,12 @@ async function handleIncomingFiles(fileList, isBatchMode = false) {
         continue;
       }
 
-      processed += 1;
       const safeFileLabel = ext ? `Uploaded .${ext}` : 'Uploaded File';
       if (isBatchMode && files.length > 1) {
-        const res = scrubText(parsed.text, {
-          vault: state.vault,
-          customNames: state.customNames,
-          disabledUiGroups: getDisabledUiGroups(),
-        });
-        await recordProofEntry(parsed.text, res, safeFileLabel);
-        outputs.push(`===== Document ${processed} (${ext ? `.${ext}` : 'file'} · ${res.totalRedacted} pattern matches hidden) =====\n${res.redactedText}`);
+        parsedBatchDocs.push({ ext, safeLabel: safeFileLabel, text: parsed.text });
       } else {
+        state.batchModeActive = false;
+        state.batchDocs = [];
         state.lastDocumentLabel = safeFileLabel;
         el.rawInput.value = parsed.text;
         runScrub();
@@ -367,20 +497,24 @@ async function handleIncomingFiles(fileList, isBatchMode = false) {
     }
   }
 
-  if (isBatchMode && files.length > 1 && outputs.length > 0) {
-    el.safeOutput.value = outputs.join('\n\n');
-    el.batchSummary.textContent = `Scrubbed ${processed} of ${files.length} files locally in RAM.`;
-    renderVaultSummary();
-    showToast(`Batch scrubbed ${processed} files locally`);
+  if (isBatchMode && files.length > 1 && parsedBatchDocs.length > 0) {
+    state.batchModeActive = true;
+    state.batchDocs = parsedBatchDocs;
+    await runBatchScrub(true);
+    showToast(`Batch scrubbed ${parsedBatchDocs.length} files locally`);
   }
 }
 
 /* ---------------- Wipe Session Memory ---------------- */
 function wipeSessionMemory() {
+  clearTimeout(state.scrubDebounceTimer);
+  state.scrubDebounceTimer = null;
   state.vault.wipe();
   state.customNames = [];
   state.lastResult = null;
   state.lastDocumentLabel = 'Pasted Text';
+  state.batchModeActive = false;
+  state.batchDocs = [];
   state.proofEntries = [];
   el.rawInput.value = '';
   el.customNameInput.value = '';
@@ -388,6 +522,7 @@ function wipeSessionMemory() {
   el.aiReplyInput.value = '';
   el.restoredOutput.value = '';
   el.restoreStatus.textContent = '';
+  if (el.rasterPdfStatus) el.rasterPdfStatus.textContent = '';
   el.batchSummary.textContent = '0 files queued in this session.';
   el.proofLogCount.textContent = '0 proof entries recorded this session.';
   showFileNotice('');
@@ -416,7 +551,10 @@ async function applyLicenseKey(key, persist = true) {
   el.firmPackBadge.classList.add('unlocked');
   el.firmToolsGrid.classList.remove('locked-overlay');
   el.clearLicenseBtn.classList.remove('hidden');
-  el.licenseStatusMsg.textContent = `Verified 100% offline for ${result.claims.firmName} (${result.claims.season || 'TY2026'}).`;
+  const formatTag = result.format === 'HA1-Ed25519'
+    ? `Ed25519 (${result.engine || 'offline'})`
+    : 'ECDSA P-256';
+  el.licenseStatusMsg.textContent = `Verified 100% offline via ${formatTag} for ${result.claims.firmName} (${result.claims.season || 'TY2026-2027'}).`;
   if (!el.firmNameInput.value && result.claims.firmName) {
     el.firmNameInput.value = result.claims.firmName;
   }
@@ -498,6 +636,8 @@ el.dismissCcoBannerBtn.addEventListener('click', () => {
 });
 
 el.trySampleBtn.addEventListener('click', () => {
+  state.batchModeActive = false;
+  state.batchDocs = [];
   state.lastDocumentLabel = 'Sample W-2 / Client Email (Synthetic)';
   el.rawInput.value = SAMPLE_CLIENT_EMAIL;
   runScrub();
@@ -505,8 +645,10 @@ el.trySampleBtn.addEventListener('click', () => {
 });
 
 el.rawInput.addEventListener('input', () => {
+  state.batchModeActive = false;
+  state.batchDocs = [];
   state.lastDocumentLabel = 'Pasted Text';
-  runScrub();
+  scheduleScrub();
 });
 
 el.addCustomNameBtn.addEventListener('click', () => {
@@ -563,23 +705,83 @@ el.dropZone.addEventListener('drop', (evt) => {
 });
 
 el.copySafeBtn.addEventListener('click', async () => {
+  // Flush any pending debounced scrub before copying
+  if (state.scrubDebounceTimer) {
+    runScrub();
+  }
   const safeText = el.safeOutput.value;
   if (!safeText) {
     showToast('Paste text or click Try Sample first');
     return;
   }
-  try {
-    await navigator.clipboard.writeText(safeText);
-    if (state.lastResult) {
-      await recordProofEntry(el.rawInput.value, state.lastResult, state.lastDocumentLabel);
-    }
-    showToast('Safe scrubbed text copied — ready to paste into ChatGPT or Claude');
-  } catch {
-    el.safeOutput.select();
-    document.execCommand('copy');
-    showToast('Safe scrubbed text copied');
+  const copied = await copyTextLocally(safeText, el.safeOutput);
+  // Always record single-doc proof outside clipboard try/catch so file:// fallback logs proofs reliably
+  if (!state.batchModeActive && state.lastResult) {
+    await recordProofEntry(el.rawInput.value, state.lastResult, state.lastDocumentLabel);
   }
+  showToast(
+    copied
+      ? 'Safe scrubbed text copied — ready to paste into ChatGPT or Claude'
+      : 'Press Ctrl+C / Cmd+C to copy the selected safe text'
+  );
 });
+
+if (el.exportRasterPdfBtn) {
+  el.exportRasterPdfBtn.addEventListener('click', async () => {
+    if (!state.firmUnlocked) {
+      showToast('Enter an offline Firm Pack key to export Flattened 2× Raster-Burn PDFs');
+      if (el.rasterPdfStatus) {
+        el.rasterPdfStatus.textContent =
+          'Flattened 2× Raster-Burn PDF export is included in the $199 Firm Pack. Verify an offline Firm Pack key below to unlock.';
+      }
+      return;
+    }
+    if (state.scrubDebounceTimer) {
+      runScrub();
+    }
+    const safeText = el.safeOutput.value;
+    if (!safeText) {
+      showToast('Paste text or click Try Sample first');
+      return;
+    }
+    try {
+      const rendered = renderRedactedPagesToRasterPdf(safeText, { scale: 2 });
+      const verifiedTextChars = extractPdfTextChars(rendered.pdfBytes);
+      if (verifiedTextChars !== 0) {
+        throw new Error(`Forensic check failed: unexpected ${verifiedTextChars} text-layer chars`);
+      }
+      const dateStr = new Date().toISOString().slice(0, 10);
+      downloadBlob(`taxsafe-redacted-flattened-${dateStr}.pdf`, rendered.pdfBytes, 'application/pdf');
+      const rasterProofExtra = {
+        action: 'taxsafe.pdf.raster_burn',
+        rasterBurn: {
+          scale: rendered.scale,
+          pageCount: rendered.pageCount,
+          redactedBarCount: rendered.redactedBarCount,
+          pdfTextChars: 0,
+        },
+      };
+      if (!state.batchModeActive && state.lastResult) {
+        await recordProofEntry(el.rawInput.value, state.lastResult, state.lastDocumentLabel, rasterProofExtra);
+      } else if (state.batchModeActive && state.batchDocs.length > 0) {
+        const combinedBatchRaw = state.batchDocs.map((d) => d.text).join('\n\n');
+        await recordProofEntry(
+          combinedBatchRaw,
+          { redactedText: safeText, totalRedacted: rendered.redactedBarCount, countsByRule: {} },
+          'Batch Documents',
+          rasterProofExtra
+        );
+      }
+      if (el.rasterPdfStatus) {
+        el.rasterPdfStatus.textContent =
+          `Exported ${rendered.pageCount} flattened 2× raster page(s) (${rendered.redactedBarCount} black bar(s), 0-char text layer verified, canvas memory torn down).`;
+      }
+      showToast('Exported flattened 2× Raster-Burn PDF (0-char text layer verified)');
+    } catch (err) {
+      showToast(`Raster-Burn PDF export failed: ${err.message}`);
+    }
+  });
+}
 
 el.restoreBtn.addEventListener('click', () => {
   const draft = el.aiReplyInput.value;
@@ -603,14 +805,8 @@ el.copyRestoredBtn.addEventListener('click', async () => {
     showToast('Click Restore Real Names Locally first');
     return;
   }
-  try {
-    await navigator.clipboard.writeText(restored);
-    showToast('Restored draft copied locally');
-  } catch {
-    el.restoredOutput.select();
-    document.execCommand('copy');
-    showToast('Restored draft copied locally');
-  }
+  const copied = await copyTextLocally(restored, el.restoredOutput);
+  showToast(copied ? 'Restored draft copied locally' : 'Press Ctrl+C / Cmd+C to copy the selected restored draft');
 });
 
 el.wipeTopBtn.addEventListener('click', wipeSessionMemory);
@@ -656,6 +852,21 @@ el.printProofBtn.addEventListener('click', () => {
   openPrintableHtml(html);
 });
 
+if (el.exportHaEvidenceBtn) {
+  el.exportHaEvidenceBtn.addEventListener('click', () => {
+    if (!state.firmUnlocked) {
+      showToast('Enter an offline Firm Pack key to export HA-EVIDENCE-v1 Proof Bundles');
+      return;
+    }
+    const json = formatHaEvidenceProofJson(state.proofEntries, {
+      firmName: el.firmNameInput.value || state.firmClaims?.firmName || '',
+    });
+    const dateStr = new Date().toISOString().slice(0, 10);
+    downloadBlob(`taxsafe-ha-evidence-v1-${dateStr}.json`, json, 'application/json;charset=utf-8');
+    showToast('Exported HA-EVIDENCE-v1 Proof Bundle JSON (hash-chained, Merkle root, 0 raw PII)');
+  });
+}
+
 document.querySelectorAll('.checklist-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     if (!state.firmUnlocked) {
@@ -681,8 +892,12 @@ document.querySelectorAll('.checklist-btn').forEach((btn) => {
           label: 'Copy Editable Text',
           className: 'btn btn-primary btn-sm',
           onClick: async () => {
-            await navigator.clipboard.writeText(md);
-            showToast('Copied starter checklist with counsel review banner');
+            const copied = await copyTextLocally(md);
+            showToast(
+              copied
+                ? 'Copied starter checklist with counsel review banner'
+                : 'Select the checklist text above and press Ctrl+C / Cmd+C to copy'
+            );
           },
         },
         {
@@ -694,6 +909,42 @@ document.querySelectorAll('.checklist-btn').forEach((btn) => {
     });
   });
 });
+
+// In air-gapped standalone HTML mode, open inlined Privacy Policy & EULA inside the local modal
+function openStandaloneLegalDoc(kind) {
+  const legal = globalThis.__TAXSAFE_STANDALONE_LEGAL__;
+  if (!legal) return false;
+  const htmlContent = kind === 'privacy' ? legal.privacyHtml : legal.eulaHtml;
+  if (!htmlContent) return false;
+  const container = document.createElement('div');
+  container.className = 'legal-container';
+  container.innerHTML = htmlContent;
+  openModal({
+    title: kind === 'privacy' ? 'Privacy Policy — TaxSafe Local' : 'End User License Agreement (EULA) — TaxSafe Local',
+    bodyEl: container,
+    showWatermark: false,
+    actions: [],
+  });
+  return true;
+}
+
+if (el.privacyLink) {
+  el.privacyLink.addEventListener('click', (evt) => {
+    if (globalThis.__TAXSAFE_STANDALONE_LEGAL__) {
+      evt.preventDefault();
+      openStandaloneLegalDoc('privacy');
+    }
+  });
+}
+
+if (el.eulaLink) {
+  el.eulaLink.addEventListener('click', (evt) => {
+    if (globalThis.__TAXSAFE_STANDALONE_LEGAL__) {
+      evt.preventDefault();
+      openStandaloneLegalDoc('eula');
+    }
+  });
+}
 
 el.modalCloseBtn.addEventListener('click', closeModal);
 el.modalBackdrop.addEventListener('click', (evt) => {
@@ -735,9 +986,56 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 
+// Configure Firm Pack purchase CTA (live Paddle MoR checkout URL vs. offline pre-launch modal)
+function initFirmPackCheckoutCta() {
+  if (!el.buyFirmPackBtn) return;
+  const url = String(FIRM_PACK_CHECKOUT_URL || '').trim();
+  const isPaddleHttps = /^https:\/\/(?:buy|checkout|pay)\.paddle\.com\//i.test(url);
+  if (isPaddleHttps) {
+    el.buyFirmPackBtn.href = url;
+    el.buyFirmPackBtn.target = '_blank';
+    el.buyFirmPackBtn.rel = 'noopener noreferrer';
+    el.buyFirmPackBtn.textContent = 'Buy Firm Pack ($199 via Paddle)';
+    if (el.buyFirmPackNote) {
+      el.buyFirmPackNote.textContent = 'Opens Paddle Merchant of Record checkout in a new tab · Paste HA1.* key below';
+    }
+    return;
+  }
+
+  el.buyFirmPackBtn.href = '#firmPackSection';
+  el.buyFirmPackBtn.textContent = 'Buy Firm Pack ($199 · Opens Jan 3, 2027)';
+  if (el.buyFirmPackNote) {
+    el.buyFirmPackNote.textContent = 'Paddle Merchant of Record checkout opens Jan 3, 2027 · Instant offline HA1.* key';
+  }
+  el.buyFirmPackBtn.addEventListener('click', (evt) => {
+    evt.preventDefault();
+    const div = document.createElement('div');
+    div.innerHTML = `
+      <p style="margin-top:0;font-size:14px;color:#334155;">
+        <strong>TaxSafe Local Firm Pack ($199 / 2027 Tax Season · One-Time Payment, No Auto-Renewal)</strong> opens for instant online checkout via <strong>Paddle (Merchant of Record)</strong> on <strong>January 3, 2027</strong> under Hypnotic Assembly LLC.
+      </p>
+      <ul style="font-size:13.5px;color:#334155;padding-left:20px;">
+        <li><strong>Unlimited firm workstations</strong> for your practice (no per-seat tracking, no cloud account).</li>
+        <li><strong>Instant offline <code>HA1.*</code> Ed25519 license key</strong> verified locally in Airplane Mode.</li>
+        <li>Unlocks multi-file batch <code>.docx</code>/<code>.pdf</code> scrubbing, local SHA-256 &amp; <code>HA-EVIDENCE-v1</code> proof bundles, and 3 starter firm checklists.</li>
+      </ul>
+      <p style="font-size:13px;color:#475569;">
+        Want an early firm invoice reservation? Email <a href="mailto:support@hypnoticassembly.com">support@hypnoticassembly.com</a> (do not include client tax documents or taxpayer PII).
+      </p>
+    `;
+    openModal({
+      title: 'Firm Pack ($199) — Opening January 3, 2027',
+      bodyEl: div,
+      showWatermark: false,
+      actions: [],
+    });
+  });
+}
+
 // Hydrate strictly non-sensitive preferences on load
 (async function init() {
   updateAirplaneBadge();
+  initFirmPackCheckoutCta();
   const prefs = loadNonSensitivePrefs();
   if (Array.isArray(prefs.disabledUiGroups)) {
     const disabledSet = new Set(prefs.disabledUiGroups);

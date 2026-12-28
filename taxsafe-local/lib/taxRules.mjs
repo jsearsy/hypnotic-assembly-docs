@@ -108,27 +108,28 @@ export function isValidAbaRouting(raw) {
 }
 
 /**
- * Validate an EIN string (`XX-XXXXXXX`) against official IRS prefixes.
+ * Validate an EIN string (`XX-XXXXXXX`, `XX XXXXXXX`, `XX–XXXXXXX`, or 9 digits when labeled)
+ * against official IRS campus prefixes.
  * @param {string} raw
  * @returns {boolean}
  */
 export function isValidIrsEin(raw) {
   if (typeof raw !== 'string') return false;
-  const match = raw.match(/^(\d{2})-(\d{7})$/);
+  const match = raw.trim().match(/^(\d{2})[-\s\u2010-\u2015]?(\d{7})$/);
   if (!match) return false;
   if (match[2] === '0000000') return false;
   return VALID_IRS_EIN_PREFIXES.has(match[1]);
 }
 
 /**
- * Validate an SSN string (`AAA-GG-SSSS` or `AAA GG SSSS` or 9 digits).
+ * Validate an SSN string (`AAA-GG-SSSS`, `AAA GG SSSS`, `AAA.GG.SSSS`, `AAA–GG–SSSS`, or 9 digits).
  * Rejects invalid area numbers (000, 666, 900-999), group 00, and serial 0000.
  * @param {string} raw
  * @returns {boolean}
  */
 export function isValidSsn(raw) {
   if (typeof raw !== 'string') return false;
-  const digits = raw.replace(/[\s-]/g, '');
+  const digits = raw.replace(/[\s.\-\u2010-\u2015]/g, '');
   if (!/^\d{9}$/.test(digits)) return false;
   const area = Number(digits.slice(0, 3));
   const group = Number(digits.slice(3, 5));
@@ -145,7 +146,7 @@ export function isValidSsn(raw) {
  */
 export function isValidItin(raw) {
   if (typeof raw !== 'string') return false;
-  const digits = raw.replace(/[\s-]/g, '');
+  const digits = raw.replace(/[\s.\-\u2010-\u2015]/g, '');
   if (!/^\d{9}$/.test(digits)) return false;
   if (digits[0] !== '9') return false;
   const mid = Number(digits.slice(3, 5));
@@ -215,7 +216,165 @@ const NON_NAME_PHRASES = new Set([
   'phone number',
   'sir or madam',
   'whom it may concern',
+  'valued client',
+  'tax client',
+  'taxpayer',
+  'business owner',
+  'accounting team',
+  'tax team',
+  'audit team',
+  'client services',
+  'customer support',
+  'human resources',
+  'payroll department',
+  'accounts payable',
+  'accounts receivable',
+  'revenue officer',
+  'irs agent',
 ]);
+
+/**
+ * Build a case-insensitive ASCII literal pattern so labels/suffixes match Title Case,
+ * ALL-CAPS, and lowercase without forcing `/i` onto case-sensitive Unicode name tokens.
+ * @param {string} word
+ * @returns {string}
+ */
+function ciWord(word) {
+  return Array.from(word, (ch) => {
+    if (/[A-Za-z]/.test(ch)) return `[${ch.toUpperCase()}${ch.toLowerCase()}]`;
+    return ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }).join('');
+}
+
+/**
+ * Build a Title-Case or ALL-CAPS pattern for street suffixes so lowercase prose words
+ * (e.g., "way", "court", "place") never falsely trigger standalone address matching.
+ * @param {string} word
+ * @param {boolean} [optionalDot=false]
+ * @returns {string}
+ */
+function titleOrUpper(word, optionalDot = false) {
+  const title = word[0].toUpperCase() + word.slice(1).toLowerCase();
+  const upper = word.toUpperCase();
+  const dot = optionalDot ? '\\.?' : '';
+  return title === upper ? `${upper}${dot}` : `(?:${title}|${upper})${dot}`;
+}
+
+/**
+ * Separator after explicit labels (`SSN`, `EIN`, `Account`, `DOB`, `Routing`):
+ * supports optional `:` / `#` / `=` / `-`, horizontal whitespace, and a single newline
+ * (common in `.docx` table cells and IRS transcript exports).
+ */
+const EXPLICIT_LABEL_SEP = '(?:[ \\t]*[:#=-][ \\t]*(?:\\r?\\n[ \\t]*)?|(?:[ \\t]*\\r?\\n|[ \\t]+)[ \\t]*)';
+
+/**
+ * Separator after name/address labels requiring an explicit delimiter (`:`, `=`, `-`),
+ * with optional single newline for table/form layouts.
+ */
+const COLON_LABEL_SEP = '[ \\t]*[:=-][ \\t]*(?:\\r?\\n[ \\t]*)?';
+
+const STREET_SUFFIXES = [
+  titleOrUpper('Street'),
+  titleOrUpper('St', true),
+  titleOrUpper('Avenue'),
+  titleOrUpper('Ave', true),
+  titleOrUpper('Road'),
+  titleOrUpper('Rd', true),
+  titleOrUpper('Boulevard'),
+  titleOrUpper('Blvd', true),
+  titleOrUpper('Drive'),
+  titleOrUpper('Dr', true),
+  titleOrUpper('Lane'),
+  titleOrUpper('Ln', true),
+  titleOrUpper('Court'),
+  titleOrUpper('Ct', true),
+  titleOrUpper('Way'),
+  titleOrUpper('Place'),
+  titleOrUpper('Pl', true),
+  titleOrUpper('Parkway'),
+  titleOrUpper('Pkwy', true),
+  titleOrUpper('Circle'),
+  titleOrUpper('Cir', true),
+  titleOrUpper('Terrace'),
+  titleOrUpper('Ter', true),
+  titleOrUpper('Trail'),
+  titleOrUpper('Trl', true),
+  titleOrUpper('Highway'),
+  titleOrUpper('Hwy', true),
+].join('|');
+
+const UNIT_DESIGNATORS = [
+  ciWord('Apt'),
+  ciWord('Suite'),
+  ciWord('Ste'),
+  ciWord('Unit'),
+  ciWord('Bldg'),
+  ciWord('Floor'),
+  ciWord('Fl'),
+].join('|');
+
+const NAME_LABELS = [
+  'Taxpayer',
+  'Client',
+  'Spouse',
+  'Dependent',
+  'Employee',
+  'Employer',
+  'Recipient',
+  'Payer',
+  'Beneficiary',
+  'Owner',
+  'Partner',
+  'Member',
+  'Contact',
+  'Preparer',
+].map(ciWord).join('|');
+
+const NAME_SUFFIXES = [
+  `${ciWord('Jr')}\\.?`,
+  `${ciWord('Sr')}\\.?`,
+  'II',
+  'III',
+  'IV',
+  ciWord('LLC'),
+  'L\\.L\\.C\\.',
+  'l\\.l\\.c\\.',
+  `${ciWord('Inc')}\\.?`,
+  `${ciWord('Corp')}\\.?`,
+  ciWord('Corporation'),
+  ciWord('LLP'),
+  'L\\.L\\.P\\.',
+  ciWord('PLLC'),
+  'P\\.L\\.L\\.C\\.',
+  ciWord('PC'),
+  'P\\.C\\.',
+  `${ciWord('Ltd')}\\.?`,
+].join('|');
+
+const ENTITY_SUFFIXES = [
+  ciWord('LLC'),
+  'L\\.L\\.C\\.',
+  `${ciWord('Inc')}\\.?`,
+  `${ciWord('Corp')}\\.?`,
+  ciWord('Corporation'),
+  ciWord('LLP'),
+  'L\\.L\\.P\\.',
+  ciWord('PLLC'),
+  'P\\.L\\.L\\.C\\.',
+  ciWord('PC'),
+  'P\\.C\\.',
+  `${ciWord('Ltd')}\\.?`,
+].join('|');
+
+const SALUTATION_WORDS = ['Dear', 'Hi', 'Hello'].map(ciWord).join('|');
+const HONORIFIC_WORDS = [
+  `${ciWord('Mr')}\\.`,
+  `${ciWord('Mrs')}\\.`,
+  `${ciWord('Ms')}\\.`,
+  `${ciWord('Dr')}\\.`,
+  `${ciWord('Mx')}\\.`,
+  ciWord('Miss'),
+].join('|');
 
 /**
  * Ordered high-precision tax & accounting PII rules.
@@ -230,7 +389,7 @@ export const TAX_PII_RULES = [
     category: 'pii',
     severity: 'critical',
     tokenPrefix: 'SSN',
-    pattern: /\b(?!000|666|9\d\d)\d{3}-(?!00)\d{2}-(?!0000)\d{4}\b/g,
+    pattern: /\b(?!000|666|9\d\d)\d{3}[-\u2010-\u2015](?!00)\d{2}[-\u2010-\u2015](?!0000)\d{4}\b/g,
     group: 0,
     validate: (raw, text, start) => !isTaxFalsePositive(raw, text, start) && isValidSsn(raw),
   },
@@ -241,9 +400,55 @@ export const TAX_PII_RULES = [
     category: 'pii',
     severity: 'critical',
     tokenPrefix: 'SSN',
-    pattern: /\b(?:SSN|Social[ \t]+Security(?:[ \t]+(?:No\.?|Num\.?|Number|#))?)[ \t]*[:#=-]?[ \t]*((?!000|666|9\d\d)\d{3}[-\s]?(?!00)\d{2}[-\s]?(?!0000)\d{4})\b/gi,
+    pattern: /(?<![\d$.#-(])\b(?!000|666|9\d\d)\d{3}[ \t](?!00)\d{2}[ \t](?!0000)\d{4}\b(?![\d-])/g,
+    group: 0,
+    validate: (raw, text, start) => {
+      if (isTaxFalsePositive(raw, text, start)) return false;
+      const before = text.slice(Math.max(0, start - 24), start);
+      if (/(?:\+1[ \t]*|Order|Invoice|Ref|Reference|Receipt|Confirmation|Ticket|Tracking|Case|Doc|File|Phone|Tel|Fax)\s*[:#-]?\s*$/i.test(before)) {
+        return false;
+      }
+      return isValidSsn(raw);
+    },
+  },
+  {
+    id: 'PII_SSN',
+    label: 'SSN',
+    uiGroup: 'tax_ids',
+    category: 'pii',
+    severity: 'critical',
+    tokenPrefix: 'SSN',
+    pattern: new RegExp(
+      `\\b(?:SSN|S\\.S\\.N\\.|Social[ \\t]+Security(?:[ \\t]+(?:No\\.?|Num\\.?|Number|#))?)${EXPLICIT_LABEL_SEP}((?!000|666|9\\d\\d)\\d{3}[- \\t.\\u2010-\\u2015]?(?!00)\\d{2}[- \\t.\\u2010-\\u2015]?(?!0000)\\d{4})\\b`,
+      'gi'
+    ),
     group: 1,
     validate: (raw, text, start) => !isTaxFalsePositive(raw, text, start) && isValidSsn(raw),
+  },
+  {
+    id: 'PII_SSN',
+    label: 'SSN',
+    uiGroup: 'tax_ids',
+    category: 'pii',
+    severity: 'critical',
+    tokenPrefix: 'SSN',
+    pattern: /(?<![A-Za-z0-9*])(?:XXX|xxx|\*{3})[- \t.\u2010-\u2015](?:XX|xx|\*{2})[- \t.\u2010-\u2015](?!0000)\d{4}\b/g,
+    group: 0,
+    validate: (raw, text, start) => !isTaxFalsePositive(raw, text, start),
+  },
+  {
+    id: 'PII_SSN',
+    label: 'SSN',
+    uiGroup: 'tax_ids',
+    category: 'pii',
+    severity: 'critical',
+    tokenPrefix: 'SSN',
+    pattern: new RegExp(
+      `\\b(?:SSN|S\\.S\\.N\\.|Social[ \\t]+Security(?:[ \\t]+(?:No\\.?|Num\\.?|Number|#))?)${EXPLICIT_LABEL_SEP}((?:XXX|xxx|\\*{3})[- \\t.\\u2010-\\u2015]?(?:XX|xx|\\*{2})[- \\t.\\u2010-\\u2015]?(?!0000)\\d{4})\\b`,
+      'gi'
+    ),
+    group: 1,
+    validate: (raw, text, start) => !isTaxFalsePositive(raw, text, start),
   },
   {
     id: 'PII_ITIN',
@@ -252,7 +457,7 @@ export const TAX_PII_RULES = [
     category: 'pii',
     severity: 'critical',
     tokenPrefix: 'ITIN',
-    pattern: /\b9\d{2}-(?:[5-8]\d|9[0-24-9])-\d{4}\b/g,
+    pattern: /\b9\d{2}[-\u2010-\u2015](?:[5-8]\d|9[0-24-9])[-\u2010-\u2015]\d{4}\b/g,
     group: 0,
     validate: (raw, text, start) => !isTaxFalsePositive(raw, text, start) && isValidItin(raw),
   },
@@ -263,7 +468,10 @@ export const TAX_PII_RULES = [
     category: 'pii',
     severity: 'critical',
     tokenPrefix: 'ITIN',
-    pattern: /\b(?:ITIN|Individual[ \t]+Taxpayer[ \t]+ID(?:[ \t]+Number)?)[ \t]*[:#=-]?[ \t]*(9\d{2}[-\s]?(?:[5-8]\d|9[0-24-9])[-\s]?\d{4})\b/gi,
+    pattern: new RegExp(
+      `\\b(?:ITIN|Individual[ \\t]+Taxpayer[ \\t]+ID(?:[ \\t]+Number)?)${EXPLICIT_LABEL_SEP}(9\\d{2}[- \\t.\\u2010-\\u2015]?(?:[5-8]\\d|9[0-24-9])[- \\t.\\u2010-\\u2015]?\\d{4})\\b`,
+      'gi'
+    ),
     group: 1,
     validate: (raw, text, start) => !isTaxFalsePositive(raw, text, start) && isValidItin(raw),
   },
@@ -274,8 +482,22 @@ export const TAX_PII_RULES = [
     category: 'pii',
     severity: 'critical',
     tokenPrefix: 'EIN',
-    pattern: /\b(?:0[1-6]|1[0-6]|2[0-7]|3[0-9]|4[0-8]|5[0-9]|6[0-8]|7[1-7]|8[0-8]|9[0-589])-\d{7}\b/g,
+    pattern: /\b(?:0[1-6]|1[0-6]|2[0-7]|3[0-9]|4[0-8]|5[0-9]|6[0-8]|7[1-7]|8[0-8]|9[0-589])[-\u2010-\u2015]\d{7}\b/g,
     group: 0,
+    validate: (raw, text, start) => !isTaxFalsePositive(raw, text, start) && isValidIrsEin(raw),
+  },
+  {
+    id: 'PII_EIN',
+    label: 'EIN',
+    uiGroup: 'tax_ids',
+    category: 'pii',
+    severity: 'critical',
+    tokenPrefix: 'EIN',
+    pattern: new RegExp(
+      `\\b(?:(?:Employer|Federal|Business|Company|Payer|Taxpayer)[ \\t]+)?(?:F?EIN|TIN|Tax(?:payer)?[ \\t]+ID(?:[ \\t]+Number)?|Employer[ \\t]+ID(?:[ \\t]+Number)?)${EXPLICIT_LABEL_SEP}((?:0[1-6]|1[0-6]|2[0-7]|3[0-9]|4[0-8]|5[0-9]|6[0-8]|7[1-7]|8[0-8]|9[0-589])[- \\t\\u2010-\\u2015]?\\d{7})\\b`,
+      'gi'
+    ),
+    group: 1,
     validate: (raw, text, start) => !isTaxFalsePositive(raw, text, start) && isValidIrsEin(raw),
   },
   {
@@ -296,7 +518,10 @@ export const TAX_PII_RULES = [
     category: 'pii',
     severity: 'critical',
     tokenPrefix: 'ROUTING',
-    pattern: /\b(?:ABA(?:[ \t]+Routing)?|Routing(?:[ \t]+(?:No\.?|Num\.?|Number|#|Transit))?|RTN|Transit(?:[ \t]+Number)?)[ \t]*[:#=-]?[ \t]*(\d{9})\b/gi,
+    pattern: new RegExp(
+      `\\b(?:ABA(?:[ \\t]+Routing)?|Routing(?:[ \\t]+(?:No\\.?|Num\\.?|Number|#|Transit))?|RTN|Transit(?:[ \\t]+Number)?)${EXPLICIT_LABEL_SEP}(\\d{9})\\b`,
+      'gi'
+    ),
     group: 1,
     validate: (raw, text, start) => !isTaxFalsePositive(raw, text, start) && isValidAbaRouting(raw),
   },
@@ -325,7 +550,10 @@ export const TAX_PII_RULES = [
     category: 'pii',
     severity: 'critical',
     tokenPrefix: 'BANK',
-    pattern: /\b(?:(?:Bank|Checking|Savings|Direct[ \t]+Deposit)[ \t]+)?(?:Account|Acct\.?)(?:[ \t]+(?:No\.?|Num\.?|Number|#))?[ \t]*[:#=-][ \t]*([0-9][0-9\- ]{4,16}[0-9])\b/gi,
+    pattern: new RegExp(
+      `\\b(?:(?:Bank|Checking|Savings|Direct[ \\t]+Deposit)[ \\t]+)?(?:Account|Acct\\.?)(?:[ \\t]+(?:No\\.?|Num\\.?|Number|#))?${EXPLICIT_LABEL_SEP}([0-9][0-9\\-\\u2010-\\u2015 ]{4,16}[0-9])\\b`,
+      'gi'
+    ),
     group: 1,
     validate: (raw, text, start) => {
       if (isTaxFalsePositive(raw, text, start)) return false;
@@ -340,7 +568,10 @@ export const TAX_PII_RULES = [
     category: 'pii',
     severity: 'high',
     tokenPrefix: 'DOB',
-    pattern: /\b(?:DOB|D\.O\.B\.|Date[ \t]+of[ \t]+Birth|Birth[ \t]*Date|Born(?:[ \t]+on)?)[ \t]*[:=-]?[ \t]*((?:\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})|(?:\d{4}-\d{2}-\d{2})|(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?[ \t]+\d{1,2},?[ \t]+\d{4}))\b/gi,
+    pattern: new RegExp(
+      `\\b(?:DOB|D\\.O\\.B\\.|Date[ \\t]+of[ \\t]+Birth|Birth[ \\t]*Date|Born(?:[ \\t]+on)?)${EXPLICIT_LABEL_SEP}((?:\\d{1,2}[\\/\\-\\u2010-\\u2015]\\d{1,2}[\\/\\-\\u2010-\\u2015]\\d{2,4})|(?:\\d{4}[-\\u2010-\\u2015]\\d{2}[-\\u2010-\\u2015]\\d{2})|(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\\.?[ \\t]+\\d{1,2},?[ \\t]+\\d{4}))\\b`,
+      'gi'
+    ),
     group: 1,
     validate: (raw, text, start) => !isTaxFalsePositive(raw, text, start),
   },
@@ -361,7 +592,7 @@ export const TAX_PII_RULES = [
     category: 'pii',
     severity: 'medium',
     tokenPrefix: 'PHONE',
-    pattern: /(?<!\d)(?:\+?1[-.\s])?(?:\([2-9]\d{2}\)[-.\s]?|[2-9]\d{2}[-.\s])[2-9]\d{2}[-.\s]\d{4}\b/g,
+    pattern: /(?<!\d)(?:\+?1[-.\s\u2010-\u2015])?(?:\([2-9]\d{2}\)[-.\s\u2010-\u2015]?|[2-9]\d{2}[-.\s\u2010-\u2015])[2-9]\d{2}[-.\s\u2010-\u2015]\d{4}\b/g,
     group: 0,
     validate: (raw, text, start) => !isTaxFalsePositive(raw, text, start),
   },
@@ -372,7 +603,10 @@ export const TAX_PII_RULES = [
     category: 'pii',
     severity: 'medium',
     tokenPrefix: 'ADDR',
-    pattern: /\b(?:(?:Home|Mailing|Street|Residential|Business|Client|Taxpayer)[ \t]+)?Address[ \t]*[:=-][ \t]*(\d{1,6}[ \t]+[^\n]{6,85})/gi,
+    pattern: new RegExp(
+      `\\b(?:(?:Home|Mailing|Street|Residential|Business|Client|Taxpayer)[ \\t]+)?Address${COLON_LABEL_SEP}((?:\\d{1,6}[ \\t]+|P\\.?[ \\t]*O\\.?[ \\t]+Box[ \\t]+)[^\\n]{4,95})`,
+      'gi'
+    ),
     group: 1,
     validate: (raw) => /\d/.test(raw) && /[A-Za-z]{2,}/.test(raw),
   },
@@ -383,7 +617,21 @@ export const TAX_PII_RULES = [
     category: 'pii',
     severity: 'medium',
     tokenPrefix: 'ADDR',
-    pattern: /\b(\d{1,6}[ \t]+(?:[NSEW]\.?[ \t]+)?[A-Z][A-Za-z0-9.'-]+(?:[ \t]+[A-Z][A-Za-z0-9.'-]+){0,3}[ \t]+(?:Street|St\.?|Avenue|Ave\.?|Road|Rd\.?|Boulevard|Blvd\.?|Drive|Dr\.?|Lane|Ln\.?|Court|Ct\.?|Way|Place|Pl\.?|Parkway|Pkwy\.?|Circle|Cir\.?|Terrace|Ter\.?|Trail|Trl\.?|Highway|Hwy\.?)(?:,[ \t]*(?:Apt|Suite|Ste|Unit|#)\.?[ \t]*[A-Za-z0-9-]+)?(?:,[ \t]*[A-Z][A-Za-z .'-]+,[ \t]*[A-Z]{2}[ \t]+\d{5}(?:-\d{4})?)?)\b/g,
+    pattern: /\b((?:P\.?[ \t]*O\.?|Post[ \t]+Office)[ \t]+Box[ \t]+[A-Za-z0-9-]+(?:,[ \t]*[^\n,]{2,40},[ \t]*[A-Z]{2}[ \t]+\d{5}(?:-\d{4})?)?)\b/gi,
+    group: 1,
+    validate: (raw, text, start) => !isTaxFalsePositive(raw, text, start),
+  },
+  {
+    id: 'PII_ADDRESS',
+    label: 'Address',
+    uiGroup: 'contact',
+    category: 'pii',
+    severity: 'medium',
+    tokenPrefix: 'ADDR',
+    pattern: new RegExp(
+      `\\b(\\d{1,6}[ \\t]+(?:(?:[NSEW]\\.?|NE|NW|SE|SW)[ \\t]+)?\\p{Lu}[\\p{L}0-9.'-]+(?:[ \\t]+\\p{Lu}[\\p{L}0-9.'-]+){0,3}[ \\t]+(?:${STREET_SUFFIXES})(?:[ \\t]+(?:NE|NW|SE|SW|[NSEW]\\.?))?(?:,?[ \\t]+(?:(?:${UNIT_DESIGNATORS})\\.?[ \\t]*|#[ \\t]*)[A-Za-z0-9-]+)?(?:,[ \\t]*\\p{Lu}[\\p{L} .'-]+,[ \\t]*[A-Z]{2}[ \\t]+\\d{5}(?:-\\d{4})?)?)(?![\\p{L}0-9])`,
+      'gu'
+    ),
     group: 1,
     validate: (raw, text, start) => !isTaxFalsePositive(raw, text, start),
   },
@@ -394,7 +642,10 @@ export const TAX_PII_RULES = [
     category: 'pii',
     severity: 'high',
     tokenPrefix: 'CLIENT',
-    pattern: /\b(?:Taxpayer|Client|Spouse|Dependent|Employee|Employer|Recipient|Payer|Beneficiary|Owner|Partner|Member|Contact)[ \t]*(?:Name)?[ \t]*[:=-][ \t]*([A-Z][A-Za-z'.-]+(?:[ \t]+(?:[A-Z]\.?|[A-Z][A-Za-z'.-]+|&|of)){1,4}(?:[ \t]+(?:Jr\.?|Sr\.?|II|III|IV|LLC|Inc\.?|Corp\.?|LLP|PLLC|PC|Ltd\.?))?)/g,
+    pattern: new RegExp(
+      `\\b(?:${NAME_LABELS})(?:[ \\t]+${ciWord('Name')})?${COLON_LABEL_SEP}(\\p{Lu}[\\p{L}'.-]+(?:[ \\t]+(?:\\p{Lu}[\\p{L}'.-]+|\\p{Lu}\\.?(?![\\p{L}])|&|${ciWord('of')}|${ciWord('and')})){1,6}(?:[ \\t]+(?:${NAME_SUFFIXES}))?)(?![\\p{L}0-9])`,
+      'gu'
+    ),
     group: 1,
     validate: (raw) => !NON_NAME_PHRASES.has(raw.trim().toLowerCase()),
   },
@@ -405,7 +656,10 @@ export const TAX_PII_RULES = [
     category: 'pii',
     severity: 'high',
     tokenPrefix: 'CLIENT',
-    pattern: /\b(?:Dear|Hi|Hello)[ \t]+((?:Mr\.|Mrs\.|Ms\.|Dr\.|Mx\.)[ \t]+[A-Z][A-Za-z'-]+(?:[ \t]+[A-Z][A-Za-z'-]+)?)(?=[,:\s!]|$)/g,
+    pattern: new RegExp(
+      `\\b(?:${SALUTATION_WORDS})[ \\t]+(?:${HONORIFIC_WORDS})[ \\t]+(\\p{Lu}[\\p{L}'-]+(?:[ \\t]+(?:\\p{Lu}[\\p{L}'-]+|\\p{Lu}\\.?(?![\\p{L}]))){0,2})(?=[,:\\s!]|$)`,
+      'gu'
+    ),
     group: 1,
     validate: (raw) => !NON_NAME_PHRASES.has(raw.trim().toLowerCase()),
   },
@@ -416,7 +670,24 @@ export const TAX_PII_RULES = [
     category: 'pii',
     severity: 'high',
     tokenPrefix: 'CLIENT',
-    pattern: /\b([A-Z][A-Za-z0-9&'.-]+(?:[ \t]+[A-Z0-9][A-Za-z0-9&'.-]+){0,4}[ \t]+(?:LLC|L\.L\.C\.|Inc\.?|Corp\.?|Corporation|LLP|L\.L\.P\.|PLLC|P\.L\.L\.C\.|Ltd\.?))\b/g,
+    pattern: new RegExp(
+      `\\b(?:${SALUTATION_WORDS})[ \\t]+(\\p{Lu}[\\p{L}'-]+(?:[ \\t]+(?:\\p{Lu}[\\p{L}'-]+|\\p{Lu}\\.?(?![\\p{L}]))){1,2})(?=[,:!\\r\\n]|$)`,
+      'gu'
+    ),
+    group: 1,
+    validate: (raw) => !NON_NAME_PHRASES.has(raw.trim().toLowerCase()),
+  },
+  {
+    id: 'PII_CLIENT_NAME',
+    label: 'Client Name',
+    uiGroup: 'names',
+    category: 'pii',
+    severity: 'high',
+    tokenPrefix: 'CLIENT',
+    pattern: new RegExp(
+      `\\b(\\p{Lu}[\\p{L}0-9&'.-]+(?:[ \\t]+(?:\\p{Lu}[\\p{L}0-9&'.-]+|[0-9]+[\\p{L}0-9&'.-]*|&|${ciWord('of')}|${ciWord('and')})){0,6}[ \\t]+(?:${ENTITY_SUFFIXES}))(?![\\p{L}0-9])`,
+      'gu'
+    ),
     group: 1,
     validate: (raw) => {
       const lower = raw.trim().toLowerCase();

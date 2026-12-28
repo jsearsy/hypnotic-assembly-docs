@@ -1,5 +1,5 @@
 /* TaxSafe Local — Offline-First Same-Origin Service Worker */
-const CACHE_NAME = 'taxsafe-local-v2';
+const CACHE_NAME = 'taxsafe-local-v3';
 const APP_SHELL = [
   './',
   './index.html',
@@ -10,10 +10,13 @@ const APP_SHELL = [
   './eula.html',
   './icon-192.png',
   './icon-512.png',
+  './lib/ed25519-license.mjs',
+  './lib/ha-evidence.mjs',
   './lib/taxRules.mjs',
   './lib/volatileVault.mjs',
   './lib/redactorEngine.mjs',
   './lib/fileParsers.mjs',
+  './lib/pdfRasterBurn.mjs',
   './lib/licenseOffline.mjs',
   './lib/exports.mjs',
 ];

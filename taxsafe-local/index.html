@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; form-action 'none';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none';">
   <meta name="theme-color" content="#ffffff">
   <meta name="description" content="TaxSafe Local — Airplane-Mode safe, browser-local PII redactor and round-trip name restorer for tax and accounting workflows.">
   <title>TaxSafe Local — Local PII Redactor &amp; Round-Trip Scrubber</title>
@@ -135,11 +135,17 @@
           <button type="button" id="copySafeBtn" class="btn btn-blue btn-lg">
             Copy Safe Text for ChatGPT / Claude
           </button>
+          <button type="button" id="exportRasterPdfBtn" class="btn btn-primary btn-sm">
+            Export Flattened Redacted PDF (Raster-Burn · 0-Char Text Layer)
+          </button>
           <span id="sessionVaultCount" class="preview-hint">Session Memory: 0 unique items in temporary RAM</span>
         </div>
+        <div id="rasterPdfStatus" class="preview-hint" aria-live="polite"></div>
 
         <div class="irc-box" role="note">
           <strong>Shared Responsibility Notice (IRC §7216 &amp; FTC Safeguards):</strong> Automated pattern detection cannot guarantee 100% detection of every unique name, account number, or context clue. You remain solely responsible for visually reviewing scrubbed output before pasting into any third-party AI service and for obtaining written taxpayer consent under IRC §7216 / Rev. Proc. 2013-14 whenever required.
+          <br>
+          <strong>IRS OPR Guidance (2026-19):</strong> IRS Office of Professional Responsibility guidance does not impose a blanket ban on cloud AI tools, but underscores practitioner competence, due diligence, independent verification, and safeguarding client confidentiality under Circular 230.
         </div>
 
         <div class="sub-card">
@@ -204,8 +210,18 @@
         <span id="firmPackBadge" class="firm-badge">Free Mode Active</span>
       </div>
 
+      <div class="firm-cta-bar" id="firmCtaBar">
+        <div class="firm-cta-copy">
+          <strong>Need a Firm Pack key?</strong> Unlock batch <code>.docx</code>/<code>.pdf</code> scrubbing, local SHA-256 &amp; <code>HA-EVIDENCE-v1</code> proof bundles, and 3 starter firm checklists across unlimited workstations for the 2027 tax season.
+        </div>
+        <div class="firm-cta-actions">
+          <a id="buyFirmPackBtn" class="btn btn-primary btn-sm" href="#firmPackSection">Buy Firm Pack ($199)</a>
+          <span id="buyFirmPackNote" class="preview-hint">Instant offline HA1.* key · Zero auto-renewal</span>
+        </div>
+      </div>
+
       <div class="inline-field">
-        <input type="text" id="licenseKeyInput" placeholder="Enter offline Firm Pack key (TXS-FIRM-...)" aria-label="Firm Pack License Key">
+        <input type="text" id="licenseKeyInput" placeholder="Enter offline Firm Pack key (HA1.... Ed25519 or TXS-FIRM-...)" aria-label="Firm Pack License Key">
         <input type="text" id="firmNameInput" placeholder="Optional Firm Display Name (for printable checklists)" aria-label="Firm Display Name">
         <button type="button" id="unlockFirmBtn" class="btn btn-primary btn-sm">Verify Key Offline</button>
         <button type="button" id="clearLicenseBtn" class="btn btn-outline btn-sm hidden">Lock / Clear Key</button>
@@ -232,6 +248,7 @@
           <div class="action-row">
             <button type="button" id="exportProofCsvBtn" class="btn btn-outline btn-sm">Download Proof CSV</button>
             <button type="button" id="printProofBtn" class="btn btn-outline btn-sm">Print Proof Report</button>
+            <button type="button" id="exportHaEvidenceBtn" class="btn btn-primary btn-sm">Export HA-EVIDENCE-v1 Proof Bundle (JSON)</button>
           </div>
         </div>
 
@@ -275,7 +292,7 @@
         <strong>Zero Support PII Intake:</strong> Do not email client tax returns, W-2s, SSNs, EINs, or unredacted screenshots to <a href="mailto:support@hypnoticassembly.com">support@hypnoticassembly.com</a>. Any unsolicited taxpayer PII received will be deleted unread.
       </p>
       <p>
-        © 2027 Hypnotic Assembly LLC · <a href="./privacy.html">Privacy Policy</a> · <a href="./eula.html">Terms &amp; EULA</a> · Support: <a href="mailto:support@hypnoticassembly.com">support@hypnoticassembly.com</a>
+        © 2027 Hypnotic Assembly LLC · <a id="privacyLink" href="./privacy.html">Privacy Policy</a> · <a id="eulaLink" href="./eula.html">Terms &amp; EULA</a> · Support: <a href="mailto:support@hypnoticassembly.com">support@hypnoticassembly.com</a>
       </p>
     </div>
   </footer>

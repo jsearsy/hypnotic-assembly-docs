@@ -50,6 +50,32 @@ a:hover {
   text-decoration: underline;
 }
 
+.firm-cta-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: var(--radius);
+  border: 1px solid #99f6e4;
+  background: var(--accent-teal-soft);
+}
+
+.firm-cta-copy {
+  flex: 1 1 320px;
+  font-size: 13.5px;
+  color: var(--ink-secondary);
+}
+
+.firm-cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
 /* Top Navigation Bar */
 .topbar {
   background: var(--bg-card);
