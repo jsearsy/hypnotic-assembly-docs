@@ -89,12 +89,13 @@
         <li>Copy the generated output directly into your audit evidence folder.</li>
       </ol>
 
-      <h2>5. GDPR / Departed Account Anonymization</h2>
-      <p>AuditProof never stores user display names or emails — only opaque Atlassian <code>accountId</code> strings. In addition to the automated weekly <code>auditproof-gdpr-cleanup</code> scheduled trigger, when an employee departs and their Atlassian account is closed:</p>
+      <h2>5. Personal data and closed accounts</h2>
+      <p>AuditProof uses Atlassian account IDs for identity fields. Issue summaries, page titles, review notes and imported evidence can also contain personal information. Keep names, contact details, secrets and source code out of evidence.</p>
       <ol>
-        <li>Open <strong>AuditProof Evidence Vault</strong>.</li>
-        <li>Paste one or more closed Atlassian <code>accountId</code> values into <strong>GDPR / Departed Account Anonymization</strong> and click <strong>Anonymize Closed Accounts</strong>.</li>
-        <li>AuditProof replaces those IDs with <code>anonymized-closed-account</code> and recalculates each record's SHA-256 seal so historical audit trails stay intact without retaining departed identifiers.</li>
+        <li>Check the saved text before sharing. Automated masking can miss names and other identifying information.</li>
+        <li>In AuditProof Evidence Vault, open Closed account verification. Enter account IDs separated by commas or newlines and select Queue account checks. Do not enter email addresses.</li>
+        <li>A Forge worker checks for work every five minutes. The default reporting interval per account is 168 hours. AuditProof sends account IDs and update timestamps to the Atlassian Privacy API. Administrators can queue candidates for verification. Account deactivation, a failed lookup or a manual request alone cannot authorize removal.</li>
+        <li>After Atlassian confirms closure, cleanup replaces matching reviewer, importer and policy owner IDs with anonymized-closed-account. Assigned reviewers retain a stable pseudonym derived from a truncated hash for reassignment. It can link records and must still be treated as personal data. Cleanup recalculates affected seals and chains. It does not scrub existing free text, source pages or prior exports.</li>
       </ol>
 
       <h2>6. Support</h2>

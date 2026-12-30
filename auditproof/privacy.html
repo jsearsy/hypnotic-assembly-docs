@@ -29,7 +29,7 @@
     <div class="card">
       <span class="badge">Zero-Egress · Built for Runs on Atlassian</span>
       <h1 style="margin-top:10px">AuditProof — Privacy Policy</h1>
-      <p style="color:var(--muted);margin-bottom:0">Zero external data egress. Opaque accountId only. Automated weekly GDPR closed-account anonymization.</p>
+      <p style="color:var(--muted);margin-bottom:0">Account identifiers, evidence text and closed-account reporting.</p>
     </div>
     <div class="card">
       <p>
@@ -53,18 +53,21 @@
         <li><code>storage:app</code> — Stores JSON attestation records and integrity seals inside your Forge tenant.</li>
         <li><code>read:jira-work</code> — Reads the issue key and summary of the Jira issue you explicitly attest.</li>
         <li><code>read:page:confluence</code> — Reads the page title, space ID, and version number of Confluence pages you sign off so version drift can be detected.</li>
+        <li><code>read:jira-user</code> checks replacement reviewer eligibility.</li>
+        <li><code>report:personal-data</code> reports account IDs and update timestamps to Atlassian.</li>
       </ul>
       <p>AuditProof intentionally minimizes personal data:</p>
       <ul>
-        <li><strong>Opaque Identifiers Only:</strong> AuditProof stores only Atlassian's opaque <code>accountId</code> for reviewers and policy owners. It <strong>never</strong> stores email addresses, display names, phone numbers, IP addresses, or source code.</li>
+        <li>AuditProof uses Atlassian account IDs for identity fields. Issue summaries, page titles, review notes and imported evidence can also contain personal information. Keep names, contact details, secrets and source code out of evidence.</li>
+        <li>Before sealing new records, AuditProof masks recognizable email addresses, common phone formats, IPv4 addresses, US Social Security number patterns and some labeled names in titles, summaries and notes. Suspected credentials and sensitive imports can block a save. Correct the source and regenerate rejected imports. Pattern matching can miss data or mask legitimate text. Review saved evidence and exports before sharing.</li>
         <li><strong>Optional Metric Imports:</strong> When users paste a TokenGuard IDE JSON summary, an automated privacy guard rejects payloads containing <code>prompt</code>, <code>code</code>, <code>source_code</code>, <code>messages</code>, <code>api_key</code>, or raw secret patterns (<code>sk_live_</code>, <code>AKIA</code>, <code>ghp_</code>, private keys).</li>
       </ul>
 
       <h2>3. Data Retention, Deletion &amp; GDPR Rights</h2>
       <ul>
-        <li><strong>Tenant Control:</strong> All data resides exclusively inside your Atlassian Cloud tenant. Uninstalling AuditProof triggers Atlassian Forge's standard app-storage cleanup lifecycle.</li>
-        <li><strong>Departed User Anonymization:</strong> Jira Administrators can immediately anonymize closed Atlassian <code>accountId</code> values from the <strong>AuditProof Evidence Vault</strong> admin page (and via the weekly <code>auditproof-gdpr-cleanup</code> scheduled trigger). Anonymization replaces departed IDs with <code>anonymized-closed-account</code> while re-sealing SHA-256 audit hashes.</li>
-        <li><strong>No Vendor Access:</strong> Hypnotic Assembly LLC cannot view, query, or export your Forge tenant data unless you voluntarily send an exported file to our support team.</li>
+        <li>A Forge worker checks for work every five minutes. The default reporting interval per account is 168 hours. AuditProof sends account IDs and update timestamps to the Atlassian Privacy API. Administrators can queue candidates for verification. Account deactivation, a failed lookup or a manual request alone cannot authorize removal.</li>
+        <li>After Atlassian confirms closure, cleanup replaces matching reviewer, importer and policy owner IDs with anonymized-closed-account. Assigned reviewers retain a stable pseudonym derived from a truncated hash for reassignment. It can link records and must still be treated as personal data. Cleanup recalculates affected seals and chains. It does not scrub existing free text, source pages or prior exports.</li>
+        <li>AuditProof stores records in Forge hosted storage. Follow your retention policy for exported copies and review free text separately. Contact the site administrator to investigate personal data in sealed evidence. Do not send raw vault exports to support.</li>
       </ul>
 
       <h2>4. Security</h2>
